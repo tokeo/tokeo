@@ -2,9 +2,9 @@
 Tests for tokeo.ext.appenv: the environment variable of the app names a known
 environment or none, the general APP_ENV counts while the variable of the app
 is not set, an unknown name raises, and the app reads only the config files of
-its config dir, none of the places cement reads by itself. The local config of
-the machine is read last, only from an absolute folder outside of the config
-dir with private folders and files.
+its config dir, none of the places cement reads by itself. The host config is
+read last, only from an absolute folder outside of the config dir with private
+folders and files.
 """
 
 import os
@@ -22,16 +22,16 @@ def _make_app(**meta):
     return types.SimpleNamespace(_meta=types.SimpleNamespace(**meta), validate_config=lambda: None)
 
 
-def _make_local(tmp_path, *names):
-    # a private local config folder in tmp_path/local, folders 700, files 600
-    local = tmp_path / 'local'
+def _make_host(tmp_path, *names):
+    # a private host config folder in tmp_path/host, folders 700, files 600
+    host = tmp_path / 'host'
     for name in names:
-        (local / name).parent.mkdir(parents=True, exist_ok=True)
-        (local / name).write_text('')
-        (local / name).chmod(0o600)
-    for d in [local, *[d for d in local.rglob('*') if d.is_dir()]]:
+        (host / name).parent.mkdir(parents=True, exist_ok=True)
+        (host / name).write_text('')
+        (host / name).chmod(0o600)
+    for d in [host, *[d for d in host.rglob('*') if d.is_dir()]]:
         d.chmod(0o700)
-    return local
+    return host
 
 
 def _make_appenv(tmp_path):
@@ -181,9 +181,9 @@ def test_app_reads_only_its_config_dir(monkeypatch):
         assert app._meta.config_dirs == []
 
 
-def test_local_config_files_are_only_the_local_ones_of_the_environment(tmp_path):
+def test_host_config_files_are_only_the_local_ones_of_the_environment(tmp_path):
     """testing.local.yaml first, then the .local ones right in testing.d only."""
-    local = _make_local(
+    host = _make_host(
         tmp_path,
         'testing.local.yaml',
         'testing.d/10-b.local.yaml',
@@ -193,18 +193,18 @@ def test_local_config_files_are_only_the_local_ones_of_the_environment(tmp_path)
         'testing.yaml',
     )
     appenv = _make_appenv(tmp_path)
-    assert appenv.get_local_config_files('testing', '.yaml', str(local)) == [
-        str(local / name) for name in ['testing.local.yaml', 'testing.d/2-a.local.yaml', 'testing.d/10-b.local.yaml']
+    assert appenv.get_host_config_files('testing', '.yaml', str(host)) == [
+        str(host / name) for name in ['testing.local.yaml', 'testing.d/2-a.local.yaml', 'testing.d/10-b.local.yaml']
     ]
-    assert appenv.get_local_config_files('testing', '.yaml', None) == []
-    assert appenv.get_local_config_files('base', '.yaml', str(local)) == []
+    assert appenv.get_host_config_files('testing', '.yaml', None) == []
+    assert appenv.get_host_config_files('base', '.yaml', str(host)) == []
 
 
 @pytest.mark.parametrize(
     'folder, expected',
     [
-        ('config/local', "must be an absolute path, not 'config/local'"),
-        ('~/local', "must be an absolute path, not '~/local'"),
+        ('config/host', "must be an absolute path, not 'config/host'"),
+        ('~/host', "must be an absolute path, not '~/host'"),
         (7, 'must be an absolute path, not 7'),
         ('{tmp}/config/shop', "must lie outside of the config dir of the app, not '{tmp}/config/shop'"),
         ('{tmp}/config/shop/../shop/', "must lie outside of the config dir of the app, not '{tmp}/config/shop/../shop/'"),
@@ -215,14 +215,14 @@ def test_local_config_files_are_only_the_local_ones_of_the_environment(tmp_path)
     ],
     ids=['relative', 'home', 'number', 'config_dir', 'config_dir_spelled', 'in', 'deep_in', 'apart', 'apart_prefix'],
 )
-def test_local_config_dir_must_be_absolute_and_outside_of_the_config_dir(tmp_path, folder, expected):
+def test_host_config_dir_must_be_absolute_and_outside_of_the_config_dir(tmp_path, folder, expected):
     """A relative folder or the config dir or one in it raises, not one apart."""
     appenv = _make_appenv(tmp_path)
     if isinstance(folder, str):
         folder, expected = folder.format(tmp=tmp_path), expected.format(tmp=tmp_path)
     with pytest.raises(TokeoError) as err_info:
-        appenv.get_local_config_files('testing', '.yaml', folder)
-    assert str(err_info.value) == f'shop.local_config_dir {expected}'
+        appenv.get_host_config_files('testing', '.yaml', folder)
+    assert str(err_info.value) == f'shop.host_config_dir {expected}'
 
 
 @pytest.mark.parametrize(
@@ -230,66 +230,66 @@ def test_local_config_dir_must_be_absolute_and_outside_of_the_config_dir(tmp_pat
     [('', 0o755), ('', 0o750), ('testing.d', 0o705), ('testing.local.yaml', 0o644), ('testing.d/1-a.local.yaml', 0o640)],
     ids=['dir_others', 'dir_group', 'env_dir_others', 'file_others', 'file_group'],
 )
-def test_local_config_must_give_no_rights_to_group_and_others(tmp_path, path, mode):
+def test_host_config_must_give_no_rights_to_group_and_others(tmp_path, path, mode):
     """Like ssh, a folder or a file with rights for group or others raises."""
-    local = _make_local(tmp_path, 'testing.local.yaml', 'testing.d/1-a.local.yaml')
-    (local / path).chmod(mode)
+    host = _make_host(tmp_path, 'testing.local.yaml', 'testing.d/1-a.local.yaml')
+    (host / path).chmod(mode)
     with pytest.raises(TokeoError) as err_info:
-        _make_appenv(tmp_path).get_local_config_files('testing', '.yaml', str(local))
-    assert str(err_info.value) == f"shop.local_config_dir must give no rights to group and others, not mode {mode:03o} of '{local / path}'"
+        _make_appenv(tmp_path).get_host_config_files('testing', '.yaml', str(host))
+    assert str(err_info.value) == f"shop.host_config_dir must give no rights to group and others, not mode {mode:03o} of '{host / path}'"
 
 
-def test_local_config_dir_above_the_config_dir_reads_only_its_own_files(tmp_path):
+def test_host_config_dir_above_the_config_dir_reads_only_its_own_files(tmp_path):
     """A folder above the config dir reads its own files, none of the config dir."""
-    local = _make_local(tmp_path, 'testing.local.yaml', 'config/shop/testing.local.yaml', 'config/shop/testing.d/a.local.yaml')
-    appenv = _make_appenv(tmp_path / 'local')
-    assert appenv.APP_CONFIG_DIR == str(local / 'config' / 'shop')
-    assert appenv.get_local_config_files('testing', '.yaml', str(local)) == [str(local / 'testing.local.yaml')]
+    host = _make_host(tmp_path, 'testing.local.yaml', 'config/shop/testing.local.yaml', 'config/shop/testing.d/a.local.yaml')
+    appenv = _make_appenv(tmp_path / 'host')
+    assert appenv.APP_CONFIG_DIR == str(host / 'config' / 'shop')
+    assert appenv.get_host_config_files('testing', '.yaml', str(host)) == [str(host / 'testing.local.yaml')]
 
 
-def test_local_config_without_a_config_of_the_environment_raises(tmp_path):
+def test_host_config_without_a_config_of_the_environment_raises(tmp_path):
     """A set folder with the config of production only raises in testing."""
-    local = _make_local(tmp_path, 'production.local.yaml', 'testing.d/c.yaml')
+    host = _make_host(tmp_path, 'production.local.yaml', 'testing.d/c.yaml')
     with pytest.raises(TokeoError) as err_info:
-        _make_appenv(tmp_path).get_local_config_files('testing', '.yaml', str(local))
-    assert str(err_info.value) == f"shop.local_config_dir must hold testing.local.yaml or testing.d/*.local.yaml, not '{local}'"
+        _make_appenv(tmp_path).get_host_config_files('testing', '.yaml', str(host))
+    assert str(err_info.value) == f"shop.host_config_dir must hold testing.local.yaml or testing.d/*.local.yaml, not '{host}'"
 
 
-def test_local_config_must_not_link_into_the_config_dir(tmp_path):
+def test_host_config_must_not_link_into_the_config_dir(tmp_path):
     """A file of the folder that links into the config dir of the app raises."""
-    local = _make_local(tmp_path, 'testing.local.yaml')
+    host = _make_host(tmp_path, 'testing.local.yaml')
     appenv = _make_appenv(tmp_path)
     os.makedirs(appenv.APP_CONFIG_DIR)
     secret = os.path.join(appenv.APP_CONFIG_DIR, 'testing.local.yaml')
     open(secret, 'w').close()
-    (local / 'testing.local.yaml').unlink()
-    (local / 'testing.local.yaml').symlink_to(secret)
+    (host / 'testing.local.yaml').unlink()
+    (host / 'testing.local.yaml').symlink_to(secret)
     with pytest.raises(TokeoError) as err_info:
-        appenv.get_local_config_files('testing', '.yaml', str(local))
-    link = local / 'testing.local.yaml'
-    assert str(err_info.value) == f"shop.local_config_dir must not link into the config dir of the app, not '{link}'"
+        appenv.get_host_config_files('testing', '.yaml', str(host))
+    link = host / 'testing.local.yaml'
+    assert str(err_info.value) == f"shop.host_config_dir must not link into the config dir of the app, not '{link}'"
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason='root reads any file')
-def test_local_config_the_app_cannot_read_raises(tmp_path):
+def test_host_config_the_app_cannot_read_raises(tmp_path):
     """A file without the right to read for the app raises."""
-    local = _make_local(tmp_path, 'testing.local.yaml')
-    (local / 'testing.local.yaml').chmod(0o200)
+    host = _make_host(tmp_path, 'testing.local.yaml')
+    (host / 'testing.local.yaml').chmod(0o200)
     with pytest.raises(TokeoError) as err_info:
-        _make_appenv(tmp_path).get_local_config_files('testing', '.yaml', str(local))
-    assert str(err_info.value) == f"shop.local_config_dir must be readable by the app, not '{local / 'testing.local.yaml'}'"
+        _make_appenv(tmp_path).get_host_config_files('testing', '.yaml', str(host))
+    assert str(err_info.value) == f"shop.host_config_dir must be readable by the app, not '{host / 'testing.local.yaml'}'"
 
 
 @pytest.mark.parametrize('env, expected', [('test', '/from/the/machine'), (None, None)], ids=['testing', 'no_environment'])
-def test_app_reads_the_local_config_dir_last(monkeypatch, tmp_path, env, expected):
+def test_app_reads_the_host_config_dir_last(monkeypatch, tmp_path, env, expected):
     """The folder of the variable is read last in testing, not without an env."""
-    local = _make_local(tmp_path, 'testing.local.yaml')
-    (local / 'testing.local.yaml').write_text('tokeo:\n  crash_dir: /from/the/machine\n')
-    monkeypatch.setenv('TOKEO_LOCAL_CONFIG_DIR', str(local))
+    host = _make_host(tmp_path, 'testing.local.yaml')
+    (host / 'testing.local.yaml').write_text('tokeo:\n  crash_dir: /from/the/machine\n')
+    monkeypatch.setenv('TOKEO_HOST_CONFIG_DIR', str(host))
     if env is None:
         monkeypatch.delenv('TOKEO_ENV', raising=False)
     else:
         monkeypatch.setenv('TOKEO_ENV', env)
     with AppenvApp(argv=[]) as app:
         assert app.config.get('tokeo', 'crash_dir') == expected
-        assert (app._meta.config_files[-1] == str(local / 'testing.local.yaml')) is (env is not None)
+        assert (app._meta.config_files[-1] == str(host / 'testing.local.yaml')) is (env is not None)
