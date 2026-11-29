@@ -21,7 +21,7 @@ When the appenv extension is used, the normal cement config file behavior
 is replaced by tokeo's environment based configuration. A cement
 runtime configuration is built from base plus a detected environment.
 
-The host config, the config of the machine outside of the app, may stay in
+The host config, the config of the host outside of the app, may stay in
 the folder ```<label>.host_config_dir``` of the config names, e.g.
 ```/etc/<label>/config/```; the variable ```<APP_LABEL>_HOST_CONFIG_DIR```
 overrides it. Only its .local files of the environment are read,

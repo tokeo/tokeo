@@ -280,11 +280,11 @@ def test_host_config_the_app_cannot_read_raises(tmp_path):
     assert str(err_info.value) == f"shop.host_config_dir must be readable by the app, not '{host / 'testing.local.yaml'}'"
 
 
-@pytest.mark.parametrize('env, expected', [('test', '/from/the/machine'), (None, None)], ids=['testing', 'no_environment'])
+@pytest.mark.parametrize('env, expected', [('test', '/from/the/host'), (None, None)], ids=['testing', 'no_environment'])
 def test_app_reads_the_host_config_dir_last(monkeypatch, tmp_path, env, expected):
     """The folder of the variable is read last in testing, not without an env."""
     host = _make_host(tmp_path, 'testing.local.yaml')
-    (host / 'testing.local.yaml').write_text('tokeo:\n  crash_dir: /from/the/machine\n')
+    (host / 'testing.local.yaml').write_text('tokeo:\n  crash_dir: /from/the/host\n')
     monkeypatch.setenv('TOKEO_HOST_CONFIG_DIR', str(host))
     if env is None:
         monkeypatch.delenv('TOKEO_ENV', raising=False)
