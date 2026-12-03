@@ -63,7 +63,7 @@ Values must be JSON compatible. A tuple comes back as a list, a ```datetime``` o
 | Values | Anything pickle can handle | JSON compatible, a tuple comes back as a list |
 | Data types | Cache, FanoutCache, Deque, Index | Cache and the Lock recipe |
 | New directories | ```0o755``` | ```0o700```, owner only |
-| Python | 3 and PyPy | 3.11 and later |
+| Python | 3 and PyPy | 3.13 and later |
 | Integrations | Django | Tokeo |
 
 ### Benchmark

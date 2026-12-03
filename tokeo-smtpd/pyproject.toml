@@ -14,7 +14,7 @@ authors = [
 license = "Apache-2.0"
 license-files = ["LICENSE.txt", "NOTICE.md"]
 urls = {"Homepage" = "https://github.com/tokeo/tokeo"}
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = [
     "tokeo-base==2.2.0",
 ]

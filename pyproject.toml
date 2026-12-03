@@ -13,7 +13,7 @@ authors = [
 license = "Apache-2.0"
 license-files = ["LICENSE.txt", "NOTICE.md"]
 urls = {"Homepage" = "https://github.com/tokeo/tokeo"}
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = [
     "tokeo-base==2.2.0",
     "cement==3.0.16",
@@ -48,8 +48,8 @@ dev = [
     "dramatiq>=2.2.1",
     "dramatiq[rabbitmq]",
     "pika",
-    "grpcio>=1.56.2",
-    "grpcio-tools",
+    "grpcio>=1.83.0",
+    "grpcio-tools>=1.83.0",
     "protobuf>=6.33.5",
     # apscheduler 4 is a rewrite with another api
     "apscheduler>=3.0,<4.0",
@@ -58,8 +58,8 @@ dev = [
     "starlette>=1.3.1",
     "tokeo-pocketbase==2.2.0",
     "invoke>=2.2.1",
-    "paramiko>=5.0.0",
-    "cryptography>=50.0.0",
+    "paramiko>=5.1.0",
+    "cryptography>=51.0.0",
     "watchdog",
 ]
 
