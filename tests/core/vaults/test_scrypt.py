@@ -157,7 +157,7 @@ def test_profile_without_env_fails(method):
 def test_unset_env_variable_fails(method, monkeypatch):
     """An env variable that is not set raises TokeoVaultError naming it."""
     monkeypatch.delenv(ENV, raising=False)
-    with pytest.raises(TokeoVaultError, match=f"'{ENV}' is not set"):
+    with pytest.raises(TokeoVaultError, match=f'^environment variable {ENV} is not set$'):
         getattr(ScryptVault(), method)(PROFILE, PAYLOAD)
 
 

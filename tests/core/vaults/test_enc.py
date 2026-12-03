@@ -179,7 +179,7 @@ def test_profile_without_env_fails(method, profile):
 def test_unset_env_variable_fails(method, monkeypatch):
     """An env variable that is not set raises TokeoVaultError naming it."""
     monkeypatch.delenv(ENV, raising=False)
-    with pytest.raises(TokeoVaultError, match=f"'{ENV}' is not set"):
+    with pytest.raises(TokeoVaultError, match=f'^environment variable {ENV} is not set$'):
         getattr(EncVault(), method)(PROFILE, VECTOR_PAYLOAD)
 
 
@@ -192,8 +192,22 @@ def test_unset_env_variable_fails(method, monkeypatch):
 def test_invalid_key_fails(method, value, monkeypatch):
     """A key that is no 32 bytes as base64url without padding raises."""
     monkeypatch.setenv(ENV, value)
-    with pytest.raises(TokeoVaultError, match=f"'{ENV}' must hold a key of 32 bytes as base64url"):
+    with pytest.raises(TokeoVaultError, match=f'^environment variable {ENV} must hold a key of 32 bytes as base64url$'):
         getattr(EncVault(), method)(PROFILE, VECTOR_PAYLOAD)
+
+
+@pytest.mark.parametrize('space', [' ', '\t', '\r\n', ' \t\r\n '], ids=['space', 'tab', 'crlf', 'mixed'])
+def test_white_space_around_key_and_payload_is_stripped(monkeypatch, space):
+    """Spaces, tabs, CR and LF around key and payload are no part of them."""
+    monkeypatch.setenv(ENV, space + VECTOR_KEY_ENV + space)
+    assert EncVault().decrypt(PROFILE, space + VECTOR_PAYLOAD + space) == VECTOR_TEXT
+
+
+def test_white_space_inside_the_payload_is_refused(monkeypatch):
+    """A space inside the payload makes it no base64url."""
+    monkeypatch.setenv(ENV, VECTOR_KEY_ENV)
+    with pytest.raises(TokeoVaultError, match='^vault payload is not base64url$'):
+        EncVault().decrypt(PROFILE, VECTOR_PAYLOAD[:20] + ' ' + VECTOR_PAYLOAD[20:])
 
 
 # create_key

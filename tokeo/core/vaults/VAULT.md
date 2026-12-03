@@ -57,7 +57,8 @@ Encrypt:
    ```v1.a256gcm```)
 4. payload: ```v1.a256gcm.``` + base64url(nonce ‖ ciphertext ‖ tag)
 
-Decrypt:
+Decrypt, after spaces, tabs, CR and LF before and after the payload are
+stripped; they are no characters of base64url, so no part of the data is lost:
 
 1. the payload starts with ```v1.a256gcm.```, else ```unknown vault format```
 2. data: base64url of the rest, else ```vault payload is not base64url```
@@ -90,6 +91,14 @@ scrypt as in RFC 7914 with the fields of the profile:
 | ```cost``` | N, a power of two | 16384 |
 | ```block_size``` | r | 8 |
 | ```parallelization``` | p | 1 |
+
+The key of an ```enc``` profile is stripped of spaces, tabs, CR and LF before
+and after, like the payload. The passphrase of a ```scrypt``` profile is taken
+exactly as it stands in the variable, as UTF-8: no stripping, no normalization.
+A space at its end can be wanted, and an ```é``` written as one character or as
+```e``` plus an accent gives two different keys. A passphrase read from a file
+must therefore not end with a line break, else every value fails with
+```vault payload does not decrypt with the key of profile <profile>```.
 
 The key comes only from a variable of the process, never from a file. A
 profile in the config names the variable, it never holds the key.

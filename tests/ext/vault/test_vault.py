@@ -350,7 +350,7 @@ def test_get_without_the_key_fails_on_read(tmp_path, monkeypatch):
     monkeypatch.delenv(MASTER_ENV, raising=False)
     path = write_config(tmp_path, 'db:\n  password: !vault:master v1.a256gcm.Dw4NDAsKCQgHBgUEyEXcOTW4wZIpyk37qQjo3YaP3XLutDU\n')
     with VaultTest(path) as app:
-        with pytest.raises(TokeoVaultError, match=f"'{MASTER_ENV}' is not set"):
+        with pytest.raises(TokeoVaultError, match=f'^environment variable {MASTER_ENV} is not set$'):
             app.config.get('db', 'password')
 
 

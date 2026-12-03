@@ -159,7 +159,7 @@ def test_encrypt_with_an_unknown_profile_fails(vault, key):
 def test_encrypt_without_the_key_fails(vault, monkeypatch):
     """vault encrypt raises TokeoVaultError when the key variable is not set."""
     monkeypatch.delenv(MASTER_ENV, raising=False)
-    with pytest.raises(TokeoVaultError, match=f"'{MASTER_ENV}' is not set"):
+    with pytest.raises(TokeoVaultError, match=f'^environment variable {MASTER_ENV} is not set$'):
         vault('encrypt', '--profile', 'master', 's3cret')
 
 
