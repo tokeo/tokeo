@@ -172,8 +172,9 @@ def main():
             print(f'{type(e).__name__}:')
             print(e.args[0] if e.args else str(e))
 
+        # an error may name its own exit code, e.g. 2 of the vault
         if app:
-            app.exit_code = 1
+            app.exit_code = getattr(e, 'exit_code', 1)
 
         if app and app.debug is True:
             import traceback

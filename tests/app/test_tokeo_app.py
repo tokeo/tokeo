@@ -10,6 +10,7 @@ import pytest
 
 import tokeo.main
 from tokeo.core.exc import TokeoBaseException, TokeoError
+from tokeo.core.vaults import TokeoVaultError
 from tokeo.main import TokeoTest
 from tests.utils import ROOT_DIR
 
@@ -44,6 +45,20 @@ def test_tokeo_debug():
     with TokeoTest(argv=argv) as app:
         app.run()
         assert app.debug is True
+
+
+def test_main_reports_a_vault_error_with_exit_code_2(monkeypatch):
+    """main reports a TokeoVaultError by its exit code 2."""
+
+    class FailingApp(TokeoTest):
+
+        def run(self):
+            raise TokeoVaultError('unknown vault format')
+
+    monkeypatch.setattr(tokeo.main, 'Tokeo', FailingApp)
+    with pytest.raises(SystemExit) as err_info:
+        tokeo.main.main()
+    assert err_info.value.code == 2
 
 
 @pytest.mark.parametrize('kind', ['error', 'base'])
