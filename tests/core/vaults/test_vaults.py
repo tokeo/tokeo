@@ -31,25 +31,25 @@ def test_tokeo_vault_error_is_a_tokeo_error():
 
 def test_vaultref_holds_profile_and_ciphertext():
     """A VaultRef keeps the profile name and the payload as given."""
-    ref = VaultRef('master', 'gAAAAABpayload')
-    assert (ref.profile, ref.ciphertext) == ('master', 'gAAAAABpayload')
+    ref = VaultRef('master', 'v1.a256gcm.payload')
+    assert (ref.profile, ref.ciphertext) == ('master', 'v1.a256gcm.payload')
 
 
 def test_vaultref_repr_hides_the_ciphertext():
     """The repr names the profile only, never the payload."""
-    ref = VaultRef('master', 'gAAAAABpayload')
+    ref = VaultRef('master', 'v1.a256gcm.payload')
     assert repr(ref) == "VaultRef(profile='master')"
-    assert 'gAAAAABpayload' not in repr(ref)
+    assert 'v1.a256gcm.payload' not in repr(ref)
 
 
 # VaultRef.from_yaml
 
 
 def test_vaultref_from_yaml_takes_profile_from_the_tag():
-    """!vault:master gAAA loads as a VaultRef of profile master and payload gAAA."""
-    ref = _load('a: !vault:master gAAA')
+    """!vault:master v1.a256gcm.AAAA loads as VaultRef of master and its payload."""
+    ref = _load('a: !vault:master v1.a256gcm.AAAA')
     assert isinstance(ref, VaultRef)
-    assert (ref.profile, ref.ciphertext) == ('master', 'gAAA')
+    assert (ref.profile, ref.ciphertext) == ('master', 'v1.a256gcm.AAAA')
 
 
 @pytest.mark.parametrize(
@@ -69,7 +69,7 @@ def test_vaultref_from_yaml_keeps_the_payload_a_raw_string(text, ciphertext):
 
 def test_vaultref_from_yaml_with_empty_suffix_has_empty_profile():
     """!vault: without a profile name loads with an empty profile."""
-    assert _load('a: !vault: gAAA').profile == ''
+    assert _load('a: !vault: v1.a256gcm.AAAA').profile == ''
 
 
 @pytest.mark.parametrize('text', ['a: !vault:p {x: 1}', 'a: !vault:p [1, 2]'], ids=['mapping', 'sequence'])
@@ -114,9 +114,9 @@ def test_vault_format_env_name_is_sanitised_and_upper_case(name, env):
 
 def test_vault_loader_leaves_the_full_loader_without_the_tag():
     """Only the VaultLoader knows !vault:, yaml.full_load still refuses it."""
-    assert isinstance(_load('a: !vault:master gAAA'), VaultRef)
+    assert isinstance(_load('a: !vault:master v1.a256gcm.AAAA'), VaultRef)
     with pytest.raises(yaml.constructor.ConstructorError, match='!vault:master'):
-        yaml.full_load('a: !vault:master gAAA')
+        yaml.full_load('a: !vault:master v1.a256gcm.AAAA')
 
 
 def test_vault_loader_refuses_a_python_tag():
@@ -140,7 +140,7 @@ def test_redact_vault_masks_vault_values_at_any_depth():
     data = {
         'user': 'tom',
         'password': VaultSecret('s3cret'),
-        'hosts': [{'password': VaultRef('master', 'gAAA'), 'port': 22}],
+        'hosts': [{'password': VaultRef('master', 'v1.a256gcm.AAAA'), 'port': 22}],
         'pair': ('a', VaultSecret('b')),
     }
     assert redact_vault(data) == {'user': 'tom', 'password': '***', 'hosts': [{'password': '***', 'port': 22}], 'pair': ('a', '***')}

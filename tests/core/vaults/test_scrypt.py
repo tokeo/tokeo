@@ -1,8 +1,8 @@
 """
-Tests for tokeo.core.vaults.scrypt: the Fernet key derived by scrypt from a
-passphrase in an environment variable and the salt and cost of the profile,
-its round trips, a wrong passphrase, missing or invalid profile values and
-the profile scaffold.
+Tests for tokeo.core.vaults.scrypt: the AES-256 key of 32 bytes derived by
+scrypt from a passphrase in an environment variable and the salt and cost of
+the profile, its round trips, a wrong passphrase, missing or invalid profile
+values and the profile scaffold.
 """
 
 import base64
@@ -19,8 +19,10 @@ from tokeo.core.vaults.scrypt import ScryptVault
 ENV = 'VAULT_TESTS_SCRYPT_PASSPHRASE'
 SALT = base64.b64encode(b'0123456789abcdef').decode()
 OTHER_SALT = base64.b64encode(b'fedcba9876543210').decode()
+# a payload in the vault format, so decrypt comes to the key of the profile
+PAYLOAD = 'v1.a256gcm.Dw4NDAsKCQgHBgUEyEXcOTW4wZIpyk37qQjo3YaP3XLutDU'
 # a low cost keeps the derivations of the tests fast
-PROFILE = {'type': 'scrypt', 'env': ENV, 'salt': SALT, 'cost': 16, 'block_size': 8, 'parallelization': 1}
+PROFILE = {'type': 'scrypt', 'env': ENV, 'salt': SALT, 'cost': 16, 'block_size': 8, 'parallelization': 1, 'name': 'human'}
 
 
 @pytest.fixture
@@ -31,16 +33,15 @@ def passphrase(monkeypatch):
 
 
 def _derive(passphrase, salt, n, r=8, p=1):
-    # the expected Fernet key, derived by the scrypt of hashlib as a reference
-    raw = hashlib.scrypt(passphrase.encode(), salt=base64.b64decode(salt), n=n, r=r, p=p, dklen=32)
-    return base64.urlsafe_b64encode(raw)
+    # the expected key of 32 bytes, derived by the scrypt of hashlib as a reference
+    return hashlib.scrypt(passphrase.encode(), salt=base64.b64decode(salt), n=n, r=r, p=p, dklen=32)
 
 
 # _get_key
 
 
 def test_get_key_matches_the_scrypt_of_hashlib(passphrase):
-    """The key is the url-safe base64 of hashlib.scrypt of passphrase and salt."""
+    """The key is the 32 bytes of hashlib.scrypt of passphrase and salt."""
     assert ScryptVault()._get_key(PROFILE) == _derive(passphrase, SALT, 16)
 
 
@@ -107,36 +108,37 @@ def test_encrypt_decrypt_round_trip(passphrase, plaintext):
 
 
 def test_decrypt_with_a_wrong_passphrase_fails(passphrase, monkeypatch):
-    """A token decrypted with another passphrase raises TokeoVaultError."""
+    """A payload decrypted with another passphrase names the profile human."""
     vault = ScryptVault()
     token = vault.encrypt(PROFILE, 's3cret')
     monkeypatch.setenv(ENV, 'wrong horse')
-    with pytest.raises(TokeoVaultError, match='could not be decrypted'):
+    with pytest.raises(TokeoVaultError, match='does not decrypt with the key of profile human'):
         vault.decrypt(PROFILE, token)
 
 
 def test_decrypt_with_another_salt_fails(passphrase):
-    """A token decrypted with another salt raises TokeoVaultError."""
+    """A payload decrypted with another salt names the profile human."""
     vault = ScryptVault()
     token = vault.encrypt(PROFILE, 's3cret')
-    with pytest.raises(TokeoVaultError, match='could not be decrypted'):
+    with pytest.raises(TokeoVaultError, match='does not decrypt with the key of profile human'):
         vault.decrypt(dict(PROFILE, salt=OTHER_SALT), token)
 
 
 def test_decrypt_a_tampered_token_fails(passphrase):
-    """A token with one changed character raises TokeoVaultError."""
+    """A payload with one changed character names the profile human."""
     vault = ScryptVault()
     token = vault.encrypt(PROFILE, 's3cret')
-    # the 40th character encodes byte 30, which lies in the ciphertext part
-    tampered_token = token[:40] + ('A' if token[40] != 'A' else 'B') + token[41:]
-    with pytest.raises(TokeoVaultError, match='could not be decrypted'):
+    # the 30th character of the data lies in the ciphertext and the tag, its
+    # low bits are used, so the payload stays base64url in its one form
+    tampered_token = token[:41] + ('A' if token[41] != 'A' else 'B') + token[42:]
+    with pytest.raises(TokeoVaultError, match='does not decrypt with the key of profile human'):
         vault.decrypt(PROFILE, tampered_token)
 
 
 def test_token_is_decrypted_by_enc_with_the_derived_key(passphrase, monkeypatch):
-    """The enc handler decrypts a scrypt token with the derived key."""
+    """The enc handler decrypts a scrypt payload with the derived key."""
     token = ScryptVault().encrypt(PROFILE, 's3cret')
-    monkeypatch.setenv('VAULT_TESTS_SCRYPT_DERIVED', _derive(passphrase, SALT, 16).decode())
+    monkeypatch.setenv('VAULT_TESTS_SCRYPT_DERIVED', base64.urlsafe_b64encode(_derive(passphrase, SALT, 16)).rstrip(b'=').decode())
     assert EncVault().decrypt({'type': 'enc', 'env': 'VAULT_TESTS_SCRYPT_DERIVED'}, token) == 's3cret'
 
 
@@ -148,7 +150,7 @@ def test_profile_without_env_fails(method):
     """A profile without an env name raises TokeoVaultError."""
     profile = {k: v for k, v in PROFILE.items() if k != 'env'}
     with pytest.raises(TokeoVaultError, match='missing an "env" key'):
-        getattr(ScryptVault(), method)(profile, 'value')
+        getattr(ScryptVault(), method)(profile, PAYLOAD)
 
 
 @pytest.mark.parametrize('method', ['encrypt', 'decrypt'])
@@ -156,7 +158,7 @@ def test_unset_env_variable_fails(method, monkeypatch):
     """An env variable that is not set raises TokeoVaultError naming it."""
     monkeypatch.delenv(ENV, raising=False)
     with pytest.raises(TokeoVaultError, match=f"'{ENV}' is not set"):
-        getattr(ScryptVault(), method)(PROFILE, 'value')
+        getattr(ScryptVault(), method)(PROFILE, PAYLOAD)
 
 
 @pytest.mark.parametrize('method', ['encrypt', 'decrypt'])
@@ -165,7 +167,7 @@ def test_profile_without_salt_fails(passphrase, method, salt):
     """A profile without a salt raises TokeoVaultError."""
     profile = dict(PROFILE, salt=salt)
     with pytest.raises(TokeoVaultError, match='missing a "salt"'):
-        getattr(ScryptVault(), method)(profile, 'value')
+        getattr(ScryptVault(), method)(profile, PAYLOAD)
 
 
 @pytest.mark.parametrize(
@@ -174,12 +176,22 @@ def test_profile_without_salt_fails(passphrase, method, salt):
         ('salt', 'xyz'),
         ('salt', 'MmEZ!BlUsC/NETOEsIHEg+w=='),
         ('salt', 12345678),
+        ('salt', base64.b64encode(b'0123456789abcde').decode()),
         ('cost', 15),
         ('cost', 1),
         ('cost', 'many'),
         ('cost', 2**24),
     ],
-    ids=['salt_no_base64', 'salt_foreign_char', 'salt_int', 'cost_no_power_of_two', 'cost_one', 'cost_no_number', 'cost_too_much_memory'],
+    ids=[
+        'salt_no_base64',
+        'salt_foreign_char',
+        'salt_int',
+        'salt_bytes_15',
+        'cost_no_power_of_two',
+        'cost_one',
+        'cost_no_number',
+        'cost_too_much_memory',
+    ],
 )
 def test_invalid_profile_value_fails(passphrase, field, value):
     """An invalid salt or cost raises TokeoVaultError naming salt and cost."""

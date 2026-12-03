@@ -14,7 +14,7 @@ vault:
   profiles:
     master:
       type: enc
-      env: VAULT_MASTER1
+      env: VAULT_MASTER_KEY
 ```
 
 The ```type``` selects a registered handler (for example the built-in ```enc```,
@@ -23,6 +23,8 @@ The ```type``` selects a registered handler (for example the built-in ```enc```,
 This module needs no cryptography: it reads the tag by ```VaultLoader```, marks
 a decrypted value as ```VaultSecret``` and masks both by ```redact_vault```, so
 e.g. pdoc shows a config without decrypting anything.
+
+.. include:: ./VAULT.md
 
 ### Reminders
 
@@ -44,6 +46,10 @@ SECRET_MASK = '***'
 
 class TokeoVaultError(TokeoError):
     """Raised when a vault profile, handler, or secret cannot be resolved."""
+
+    #: The exit code of the process for an error of the vault, the same in
+    #: every implementation of the vault format
+    exit_code = 2
 
 
 class VaultRef:
@@ -184,7 +190,7 @@ def redact_vault_yaml(text):
     ### Example
 
     ```python
-    redact_vault_yaml('password: !vault:master gAAAA  # db')
+    redact_vault_yaml('password: !vault:master v1.a256gcm.AQEB  # db')
     # 'password: ***  # db'
     ```
 

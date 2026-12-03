@@ -1,8 +1,8 @@
 """
 Built-in ```scrypt``` vault handler for Tokeo applications.
 
-Derives the Fernet key from a passphrase using scrypt, a memory-hard key
-derivation function, then reuses the Fernet encrypt/decrypt of the ```enc```
+Derives the AES-256 key from a passphrase using scrypt, a memory-hard key
+derivation function, then reuses the AES-GCM encrypt/decrypt of the ```enc```
 handler. The passphrase comes from an environment variable; the salt and cost
 parameters live in the profile and are not secret, so they can be committed
 with the configuration.
@@ -39,7 +39,7 @@ from tokeo.core.vaults.enc import EncVault
 
 class ScryptVault(EncVault):
     """
-    Vault handler that derives its Fernet key from a passphrase via scrypt.
+    Vault handler that derives its AES-256 key from a passphrase via scrypt.
 
     The profile names an environment variable (```env```) holding the passphrase
     and carries the scrypt salt and cost parameters. scrypt is memory-hard,
@@ -60,7 +60,7 @@ class ScryptVault(EncVault):
         self._keys = {}
 
     def _get_key(self, profile):
-        # derive the Fernet key from the passphrase; salt and cost are public
+        # derive the key of 32 bytes from the passphrase; salt and cost are public
         name = profile.get('env')
         if not name:
             raise TokeoVaultError('vault profile is missing an "env" key')
@@ -82,12 +82,14 @@ class ScryptVault(EncVault):
             cache_key = (hashlib.sha256(passphrase).digest(), salt, cost)
             key = self._keys.get(cache_key)
             if key is None:
-                kdf = Scrypt(salt=base64.b64decode(salt, validate=True), length=32, n=cost[0], r=cost[1], p=cost[2])
+                salt_bytes = base64.b64decode(salt, validate=True)
+                if len(salt_bytes) < 16:
+                    raise ValueError('salt is shorter than 16 bytes')
+                kdf = Scrypt(salt=salt_bytes, length=32, n=cost[0], r=cost[1], p=cost[2])
                 key = self._keys[cache_key] = kdf.derive(passphrase)
         except (ValueError, TypeError, MemoryError):
             raise TokeoVaultError('scrypt vault profile has an invalid salt or cost')
-        # Fernet expects a url-safe base64 key
-        return base64.urlsafe_b64encode(key)
+        return key
 
     def build_scaffold(self, name):
         """

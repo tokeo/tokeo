@@ -15,10 +15,10 @@ vault:
   profiles:
     master:
       type: enc
-      env: VAULT_MASTER1
+      env: VAULT_MASTER_KEY
 
 pocketbase:
-  auth_password: !vault:master gAAAAAB...
+  auth_password: !vault:master v1.a256gcm.AQEBAQEB...
 ```
 
 Enabling this extension replaces the default config handler with the vault
@@ -209,8 +209,9 @@ class TokeoVaultConfigHandler(TokeoYamlConfigHandler):
         # a profile names its key material, it never holds a secret itself
         if any(isinstance(value, VaultRef) for value in profile.values()):
             raise TokeoVaultError(f'vault profile {name!r} must not hold a !vault value')
-        # env overrides of the profile fields still apply
-        return self._resolve_value(profile, ['vault', 'profiles', name])
+        # env overrides of the profile fields still apply; the name serves the
+        # errors of the handler
+        return {**self._resolve_value(profile, ['vault', 'profiles', name]), 'name': name}
 
     def resolve(self, value):
         """
@@ -317,7 +318,7 @@ class TokeoVaultController(Controller):
 
         Dispatches to the type's handler to build the profile fields and the
         environment variable(s) the secret belongs in: an ```enc``` profile gets
-        a fresh Fernet key, a ```scrypt``` profile gets a fresh salt plus a
+        a fresh key of 32 bytes, a ```scrypt``` profile gets a fresh salt plus a
         placeholder passphrase to replace.
 
         ### Raises

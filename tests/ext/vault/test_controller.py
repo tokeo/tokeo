@@ -9,7 +9,6 @@ import shlex
 
 import pytest
 import yaml
-from cryptography.fernet import Fernet
 
 from tokeo.core.vaults import TokeoVault, TokeoVaultError
 from tests.ext.vault.vault_tests_helper import (
@@ -17,8 +16,10 @@ from tests.ext.vault.vault_tests_helper import (
     VaultTest,
     set_secrets,
     write_config,
-    make_fernet_token,
+    make_token,
     make_scrypt_token,
+    create_test_key,
+    open_token,
 )
 
 
@@ -70,7 +71,7 @@ def test_create_enc_prints_a_profile_and_its_key(vault):
     profile, env = _split_scaffold(vault('create', '--type', 'enc', 'example'))
     assert profile == {'vault': {'profiles': {'example': {'type': 'enc', 'env': 'VAULT_EXAMPLE_KEY'}}}}
     assert list(env) == ['VAULT_EXAMPLE_KEY']
-    assert Fernet(env['VAULT_EXAMPLE_KEY'].encode()).decrypt(Fernet(env['VAULT_EXAMPLE_KEY'].encode()).encrypt(b'x')) == b'x'
+    assert open_token(env['VAULT_EXAMPLE_KEY'], make_token(env['VAULT_EXAMPLE_KEY'], 'x')) == 'x'
 
 
 def test_create_scrypt_prints_a_salt_and_a_quoted_passphrase(vault):
@@ -132,7 +133,7 @@ def test_encrypt_prints_a_vault_line_of_the_profile(vault, key):
     """encrypt --profile master s3cret prints !vault:master and its token."""
     tag, token = vault('encrypt', '--profile', 'master', 's3cret').split()
     assert tag == '!vault:master'
-    assert Fernet(key.encode()).decrypt(token.encode()) == b's3cret'
+    assert open_token(key, token) == 's3cret'
 
 
 def test_encrypt_prints_no_key_material(vault, key):
@@ -173,14 +174,14 @@ def test_encrypt_without_value_asks_for_it_hidden(vault, key, monkeypatch):
     asked_prompts = []
     monkeypatch.setattr('getpass.getpass', lambda prompt: asked_prompts.append(prompt) or 's3cret')
     token = vault('encrypt', '--profile', 'master').strip().split(' ', 1)[1]
-    assert asked_prompts == ['value: '] and Fernet(key.encode()).decrypt(token.encode()) == b's3cret'
+    assert asked_prompts == ['value: '] and open_token(key, token) == 's3cret'
 
 
 def test_encrypt_with_a_dash_reads_the_value_from_stdin(vault, key, monkeypatch):
     """A - as value reads the secret from stdin, without its last line break."""
     monkeypatch.setattr('sys.stdin', io.StringIO('s3cret\n'))
     token = vault('encrypt', '--profile', 'master', '-').strip().split(' ', 1)[1]
-    assert Fernet(key.encode()).decrypt(token.encode()) == b's3cret'
+    assert open_token(key, token) == 's3cret'
 
 
 # decrypt with a payload
@@ -188,7 +189,7 @@ def test_encrypt_with_a_dash_reads_the_value_from_stdin(vault, key, monkeypatch)
 
 def test_decrypt_a_payload_with_a_profile(vault, key):
     """vault decrypt --profile master <token> prints the plaintext."""
-    assert vault('decrypt', '--profile', 'master', make_fernet_token(key, 's3cret')) == 's3cret\n'
+    assert vault('decrypt', '--profile', 'master', make_token(key, 's3cret')) == 's3cret\n'
 
 
 def test_decrypt_a_payload_with_a_scrypt_profile(vault, key):
@@ -198,8 +199,8 @@ def test_decrypt_a_payload_with_a_scrypt_profile(vault, key):
 
 def test_decrypt_a_payload_with_a_wrong_key_fails(vault, key):
     """A payload of another key raises TokeoVaultError."""
-    with pytest.raises(TokeoVaultError, match='could not be decrypted'):
-        vault('decrypt', '--profile', 'master', make_fernet_token(Fernet.generate_key().decode(), 's3cret'))
+    with pytest.raises(TokeoVaultError, match='does not decrypt with the key of profile master'):
+        vault('decrypt', '--profile', 'master', make_token(create_test_key(), 's3cret'))
 
 
 def test_decrypt_without_input_fails(vault, key):
@@ -211,13 +212,13 @@ def test_decrypt_without_input_fails(vault, key):
 def test_decrypt_a_payload_without_profile_fails(vault, key):
     """vault decrypt <token> without --profile raises TokeoVaultError."""
     with pytest.raises(TokeoVaultError, match='a --profile is required'):
-        vault('decrypt', make_fernet_token(key, 's3cret'))
+        vault('decrypt', make_token(key, 's3cret'))
 
 
 def test_decrypt_a_payload_with_an_unknown_profile_fails(vault, key):
     """decrypt --profile nope raises TokeoVaultError naming the profile."""
     with pytest.raises(TokeoVaultError, match="unknown vault profile 'nope'"):
-        vault('decrypt', '--profile', 'nope', make_fernet_token(key, 's3cret'))
+        vault('decrypt', '--profile', 'nope', make_token(key, 's3cret'))
 
 
 # decrypt with --config
@@ -225,7 +226,7 @@ def test_decrypt_a_payload_with_an_unknown_profile_fails(vault, key):
 
 def test_decrypt_config_reference(vault, key):
     """decrypt --config db.password prints the plaintext of the value."""
-    text = f'db:\n  password: !vault:master {make_fernet_token(key, "s3cret")}\n'
+    text = f'db:\n  password: !vault:master {make_token(key, "s3cret")}\n'
     assert vault('decrypt', '--config', 'db.password', text=text) == 's3cret\n'
 
 
@@ -261,6 +262,6 @@ def test_decrypt_config_reference_not_found_fails(vault, key, ref):
 
 def test_decrypt_config_reference_keeps_the_decryption_error(vault, key):
     """An undecryptable referenced secret reports the decryption error."""
-    text = f'db:\n  password: !vault:master {make_fernet_token(Fernet.generate_key().decode(), "s3cret")}\n'
-    with pytest.raises(TokeoVaultError, match='could not be decrypted'):
+    text = f'db:\n  password: !vault:master {make_token(create_test_key(), "s3cret")}\n'
+    with pytest.raises(TokeoVaultError, match='does not decrypt with the key of profile master'):
         vault('decrypt', '--config', 'db.password', text=text)
