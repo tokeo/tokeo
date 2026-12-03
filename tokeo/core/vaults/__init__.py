@@ -39,7 +39,7 @@ import yaml
 from tokeo.core.exc import TokeoError
 
 #: The text that stands for a vault value wherever it is shown
-VAULT_MASK = '***'
+SECRET_MASK = '***'
 
 
 class TokeoVaultError(TokeoError):
@@ -129,7 +129,7 @@ class VaultSecret(str):
     """
 
     def __repr__(self):
-        return repr(VAULT_MASK)
+        return repr(SECRET_MASK)
 
 
 def redact_vault(data):
@@ -143,7 +143,7 @@ def redact_vault(data):
     ### Returns
 
     - **Any**: The same shape, each ```VaultRef``` and ```VaultSecret``` replaced
-        by ```VAULT_MASK```
+        by ```SECRET_MASK```
 
     ### Example
 
@@ -154,7 +154,7 @@ def redact_vault(data):
 
     """
     if isinstance(data, (VaultRef, VaultSecret)):
-        return VAULT_MASK
+        return SECRET_MASK
     if isinstance(data, dict):
         return {key: redact_vault(value) for key, value in data.items()}
     if isinstance(data, list):
@@ -175,7 +175,7 @@ def redact_vault_yaml(text):
     ### Returns
 
     - **str**: The same text, comments and layout kept, each ```!vault:```
-        value with its tag shown as ```VAULT_MASK```
+        value with its tag shown as ```SECRET_MASK```
 
     ### Raises
 
@@ -206,7 +206,7 @@ def redact_vault_yaml(text):
         start, end = node.start_mark.index, node.end_mark.index
         # a block value ends with its line breaks, they stay
         breaks = len(text[start:end]) - len(text[start:end].rstrip('\n'))
-        text = text[:start] + VAULT_MASK + '\n' * breaks + text[end:]
+        text = text[:start] + SECRET_MASK + '\n' * breaks + text[end:]
     return text
 
 

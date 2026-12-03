@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from tokeo.core.exc import TokeoError
-from tokeo.core.vaults import VAULT_MASK, VaultRef, VaultLoader, VaultSecret, TokeoVault, TokeoVaultError, redact_vault, redact_vault_yaml
+from tokeo.core.vaults import SECRET_MASK, VaultRef, VaultLoader, VaultSecret, TokeoVault, TokeoVaultError, redact_vault, redact_vault_yaml
 
 
 def _load(text):
@@ -132,7 +132,7 @@ def test_vault_secret_is_the_str_and_hides_in_repr():
     """A VaultSecret works as its str, only repr shows the mask."""
     secret = VaultSecret('s3cret')
     assert secret == 's3cret' and f'{secret}' == 's3cret' and secret.upper() == 'S3CRET'
-    assert repr(secret) == repr(VAULT_MASK) and repr({'password': secret}) == "{'password': '***'}"
+    assert repr(secret) == repr(SECRET_MASK) and repr({'password': secret}) == "{'password': '***'}"
 
 
 def test_redact_vault_masks_vault_values_at_any_depth():
