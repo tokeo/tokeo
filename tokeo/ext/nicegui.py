@@ -85,7 +85,8 @@ try:
         - Monitors file changes based on configured patterns
         - Calls the provided callback function when changes are detected
         - Only available when the watchdog package is installed
-        - The patterns use glob syntax (e.g., *.py for all Python files)
+        - The patterns use glob syntax and match the full path (e.g., **/*.py
+            for all Python files at any depth)
         - The callback will be invoked without arguments whenever a matching
             file system event is detected
 
@@ -365,10 +366,11 @@ class TokeoNicegui(MetaMixin):
             cache_control_directives='public, max-age=31536000, immutable, stale-while-revalidate=31536000',
             # directory watched by --hotload, None watches site of main_dir
             hotload_dir=None,
-            # file patterns that trigger a hotload
-            hotload_includes='*.py',
-            # file patterns ignored by the hotload
-            hotload_excludes='.*, .py[cod], .sw.*, ~*',
+            # glob patterns of the files that trigger a hotload, matched against
+            # the full path, **/ for any depth
+            hotload_includes='**/*.py',
+            # glob patterns of the files ignored by the hotload, matched alike
+            hotload_excludes='**/.*, **/*.py[cod], **/.sw.*, **/~*',
             # seconds between two checks for changes
             hotload_interval_seconds=2.0,
             # seconds without a change before the hotload restarts
@@ -548,7 +550,7 @@ class TokeoNicegui(MetaMixin):
         """
         # Use configuration
         hotload_dir = self._hotload_dir
-        includes = self._config('hotload_includes', fallback='*.py')
+        includes = self._config('hotload_includes', fallback='**/*.py')
         excludes = self._config('hotload_excludes', fallback='')
         # Convert string patterns to lists
         include_patterns = [p.strip() for p in includes.split(',') if p.strip()]

@@ -144,7 +144,7 @@ def test_setup_fills_the_defaults_and_keeps_given_config():
     with NiceguiTest(port='8080') as app:
         nicegui_config = app.config.get_section_dict('nicegui')
     assert (nicegui_config['port'], nicegui_config['host'], nicegui_config['title']) == ('8080', '127.0.0.1', 'Tokeo NiceGUI')
-    assert (nicegui_config['hotload_includes'], nicegui_config['routes'], nicegui_config['storage_secret']) == ('*.py', None, None)
+    assert (nicegui_config['hotload_includes'], nicegui_config['routes'], nicegui_config['storage_secret']) == ('**/*.py', None, None)
 
 
 @pytest.mark.parametrize(
@@ -394,13 +394,28 @@ def test_hotload_without_change_keeps_the_process(runs, tmp_path, no_process_rep
         (FileModifiedEvent('/app/.page.py'), False),
         (FileModifiedEvent('/app/~page.py'), False),
         (FileModifiedEvent('/app/notes.txt'), False),
+        (FileModifiedEvent('/app/sub/page.py'), True),
+        (FileModifiedEvent('/app/sub/.page.py'), False),
+        (FileModifiedEvent('/app/sub/~page.py'), False),
     ],
-    ids=['modified', 'created_upper_case', 'moved', 'opened', 'closed', 'hidden', 'backup', 'other_file'],
+    ids=[
+        'modified',
+        'created_upper_case',
+        'moved',
+        'opened',
+        'closed',
+        'hidden',
+        'backup',
+        'other_file',
+        'sub',
+        'sub_hidden',
+        'sub_backup',
+    ],
 )
 def test_watchdog_handler_reports_changes_of_included_files(event, reported):
     """Only a real change of an included, not excluded file calls back."""
     calls = []
-    handler = TokeoNiceguiWatchdogEventHandler(patterns=['*.py'], ignore_patterns=['.*', '~*'], callback=lambda: calls.append(1))
+    handler = TokeoNiceguiWatchdogEventHandler(patterns=['**/*.py'], ignore_patterns=['**/.*', '**/~*'], callback=lambda: calls.append(1))
     handler.dispatch(event)
     assert calls == ([1] if reported else [])
 
