@@ -115,7 +115,7 @@ def test_decrypt_with_a_wrong_key_fails(key, monkeypatch):
     monkeypatch.setenv(ENV, create_key())
     with pytest.raises(TokeoVaultError) as err_info:
         vault.decrypt(PROFILE, payload)
-    assert str(err_info.value) == 'vault payload does not decrypt with the key of profile master'
+    assert str(err_info.value) == "vault payload does not decrypt with the key of profile 'master'"
 
 
 @pytest.mark.parametrize('index', [0, 12, -1], ids=['nonce', 'ciphertext', 'tag'])
@@ -124,14 +124,14 @@ def test_decrypt_a_changed_payload_fails(key, index):
     payload = EncVault().encrypt(PROFILE, 's3cret')
     with pytest.raises(TokeoVaultError) as err_info:
         EncVault().decrypt(PROFILE, _flip(payload, index))
-    assert str(err_info.value) == 'vault payload does not decrypt with the key of profile master'
+    assert str(err_info.value) == "vault payload does not decrypt with the key of profile 'master'"
 
 
 def test_decrypt_with_another_aad_fails(key):
     """A payload sealed with the aad v2.a256gcm does not decrypt."""
     nonce = b'\x01' * 12
     payload = 'v1.a256gcm.' + _encode(nonce + AESGCM(_decode(key)).encrypt(nonce, b's3cret', b'v2.a256gcm'))
-    with pytest.raises(TokeoVaultError, match='does not decrypt with the key of profile master'):
+    with pytest.raises(TokeoVaultError, match="does not decrypt with the key of profile 'master'"):
         EncVault().decrypt(PROFILE, payload)
 
 
@@ -172,7 +172,7 @@ def test_decrypt_refuses_bytes_that_are_no_utf8(key):
 @pytest.mark.parametrize('profile', [{'type': 'enc'}, {'type': 'enc', 'env': ''}], ids=['no_env', 'empty_env'])
 def test_profile_without_env_fails(method, profile):
     """A profile without an env name raises TokeoVaultError."""
-    with pytest.raises(TokeoVaultError, match='missing an "env" key'):
+    with pytest.raises(TokeoVaultError, match="^vault profile is missing the field 'env'$"):
         getattr(EncVault(), method)(profile, VECTOR_PAYLOAD)
 
 
@@ -184,7 +184,7 @@ def test_unset_env_variable_fails(method, value, monkeypatch):
         monkeypatch.delenv(ENV, raising=False)
     else:
         monkeypatch.setenv(ENV, value)
-    with pytest.raises(TokeoVaultError, match=f'^environment variable {ENV} is not set$'):
+    with pytest.raises(TokeoVaultError, match=f"^environment variable '{ENV}' is not set$"):
         getattr(EncVault(), method)(PROFILE, VECTOR_PAYLOAD)
 
 
@@ -197,7 +197,7 @@ def test_unset_env_variable_fails(method, value, monkeypatch):
 def test_invalid_key_fails(method, value, monkeypatch):
     """A key that is no 32 bytes as base64url without padding raises."""
     monkeypatch.setenv(ENV, value)
-    with pytest.raises(TokeoVaultError, match=f'^environment variable {ENV} must hold a key of 32 bytes as base64url$'):
+    with pytest.raises(TokeoVaultError, match=f"^environment variable '{ENV}' must hold a key of 32 bytes as base64url$"):
         getattr(EncVault(), method)(PROFILE, VECTOR_PAYLOAD)
 
 

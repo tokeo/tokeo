@@ -70,16 +70,16 @@ class EncVault(TokeoVault):
         # encrypted file alone is useless without the runtime secret
         name = profile.get('env')
         if not name:
-            raise TokeoVaultError('vault profile is missing an "env" key')
+            raise TokeoVaultError("vault profile is missing the field 'env'")
         # white space before or after the key is no part of it, and an empty
         # variable counts as not set
         value = os.environ.get(name, '').strip(' \t\r\n')
         if not value:
-            raise TokeoVaultError(f'environment variable {name} is not set')
+            raise TokeoVaultError(f'environment variable {name!r} is not set')
         key = _decode_base64url(value)
         if key is None or len(key) != KEY_BYTES:
             # vault rules exception: the error names no value, no key part leaks
-            raise TokeoVaultError(f'environment variable {name} must hold a key of 32 bytes as base64url')
+            raise TokeoVaultError(f'environment variable {name!r} must hold a key of 32 bytes as base64url')
         return key
 
     def encrypt(self, profile, plaintext):
@@ -138,7 +138,7 @@ class EncVault(TokeoVault):
         try:
             plaintext = AESGCM(self._get_key(profile)).decrypt(data[:NONCE_BYTES], data[NONCE_BYTES:], FORMAT_HEADER.encode())
         except InvalidTag:
-            raise TokeoVaultError(f'vault payload does not decrypt with the key of profile {profile.get("name")}')
+            raise TokeoVaultError(f'vault payload does not decrypt with the key of profile {profile.get("name")!r}')
         try:
             return plaintext.decode()
         except UnicodeDecodeError:

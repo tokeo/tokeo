@@ -205,7 +205,7 @@ class TokeoVaultConfigHandler(TokeoYamlConfigHandler):
         except Exception:
             raise TokeoVaultError(f'unknown vault profile {name!r}')
         if not isinstance(profile, dict) or 'type' not in profile:
-            raise TokeoVaultError(f'vault profile {name!r} is missing a type')
+            raise TokeoVaultError(f"vault profile {name!r} is missing the field 'type'")
         # a profile names its key material, it never holds a secret itself
         if any(isinstance(value, VaultRef) for value in profile.values()):
             raise TokeoVaultError(f'vault profile {name!r} must not hold a !vault value')

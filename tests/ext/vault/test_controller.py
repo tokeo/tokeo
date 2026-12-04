@@ -159,7 +159,7 @@ def test_encrypt_with_an_unknown_profile_fails(vault, key):
 def test_encrypt_without_the_key_fails(vault, monkeypatch):
     """vault encrypt raises TokeoVaultError when the key variable is not set."""
     monkeypatch.delenv(MASTER_ENV, raising=False)
-    with pytest.raises(TokeoVaultError, match=f'^environment variable {MASTER_ENV} is not set$'):
+    with pytest.raises(TokeoVaultError, match=f"^environment variable '{MASTER_ENV}' is not set$"):
         vault('encrypt', '--profile', 'master', 's3cret')
 
 
@@ -199,7 +199,7 @@ def test_decrypt_a_payload_with_a_scrypt_profile(vault, key):
 
 def test_decrypt_a_payload_with_a_wrong_key_fails(vault, key):
     """A payload of another key raises TokeoVaultError."""
-    with pytest.raises(TokeoVaultError, match='does not decrypt with the key of profile master'):
+    with pytest.raises(TokeoVaultError, match="does not decrypt with the key of profile 'master'"):
         vault('decrypt', '--profile', 'master', make_token(create_test_key(), 's3cret'))
 
 
@@ -263,5 +263,5 @@ def test_decrypt_config_reference_not_found_fails(vault, key, ref):
 def test_decrypt_config_reference_keeps_the_decryption_error(vault, key):
     """An undecryptable referenced secret reports the decryption error."""
     text = f'db:\n  password: !vault:master {make_token(create_test_key(), "s3cret")}\n'
-    with pytest.raises(TokeoVaultError, match='does not decrypt with the key of profile master'):
+    with pytest.raises(TokeoVaultError, match="does not decrypt with the key of profile 'master'"):
         vault('decrypt', '--config', 'db.password', text=text)

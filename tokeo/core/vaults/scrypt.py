@@ -63,14 +63,14 @@ class ScryptVault(EncVault):
         # derive the key of 32 bytes from the passphrase; salt and cost are public
         name = profile.get('env')
         if not name:
-            raise TokeoVaultError('vault profile is missing an "env" key')
+            raise TokeoVaultError("vault profile is missing the field 'env'")
         # the passphrase as it stands, an empty variable counts as not set
         passphrase = os.environ.get(name, '').encode()
         if not passphrase:
-            raise TokeoVaultError(f'environment variable {name} is not set')
+            raise TokeoVaultError(f'environment variable {name!r} is not set')
         salt = profile.get('salt')
         if not salt:
-            raise TokeoVaultError('scrypt vault profile is missing a "salt"')
+            raise TokeoVaultError("scrypt vault profile is missing the field 'salt'")
         # a salt that is no base64, a cost that is no power of two or needs
         # more memory than there is, are errors of the profile
         try:

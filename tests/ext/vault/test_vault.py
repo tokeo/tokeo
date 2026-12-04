@@ -196,7 +196,7 @@ def test_get_profile_without_a_type_fails(tmp_path, profile):
     path = tmp_path / 'app.yaml'
     path.write_text(f'vault:\n  profiles:\n    bad: {profile}\n')
     with VaultTest(str(path)) as app:
-        with pytest.raises(TokeoVaultError, match="vault profile 'bad' is missing a type"):
+        with pytest.raises(TokeoVaultError, match="^vault profile 'bad' is missing the field 'type'$"):
             app.config.get_profile('bad')
 
 
@@ -272,7 +272,7 @@ def test_resolve_with_a_wrong_key_fails(key, tmp_path):
     """A payload encrypted with another key raises TokeoVaultError."""
     other = create_test_key()
     with VaultTest(write_config(tmp_path)) as app:
-        with pytest.raises(TokeoVaultError, match='does not decrypt with the key of profile master'):
+        with pytest.raises(TokeoVaultError, match="does not decrypt with the key of profile 'master'"):
             app.config.resolve(VaultRef('master', make_token(other, 's3cret')))
 
 
@@ -350,7 +350,7 @@ def test_get_without_the_key_fails_on_read(tmp_path, monkeypatch):
     monkeypatch.delenv(MASTER_ENV, raising=False)
     path = write_config(tmp_path, 'db:\n  password: !vault:master v1.a256gcm.Dw4NDAsKCQgHBgUEyEXcOTW4wZIpyk37qQjo3YaP3XLutDU\n')
     with VaultTest(path) as app:
-        with pytest.raises(TokeoVaultError, match=f'^environment variable {MASTER_ENV} is not set$'):
+        with pytest.raises(TokeoVaultError, match=f"^environment variable '{MASTER_ENV}' is not set$"):
             app.config.get('db', 'password')
 
 
@@ -360,7 +360,7 @@ def test_get_of_a_tampered_secret_fails(key, tmp_path):
     tampered = token[:40] + ('A' if token[40] != 'A' else 'B') + token[41:]
     path = write_config(tmp_path, f'db:\n  password: !vault:master {tampered}\n')
     with VaultTest(path) as app:
-        with pytest.raises(TokeoVaultError, match='does not decrypt with the key of profile master'):
+        with pytest.raises(TokeoVaultError, match="does not decrypt with the key of profile 'master'"):
             app.config.get('db', 'password')
 
 

@@ -112,7 +112,7 @@ def test_decrypt_with_a_wrong_passphrase_fails(passphrase, monkeypatch):
     vault = ScryptVault()
     token = vault.encrypt(PROFILE, 's3cret')
     monkeypatch.setenv(ENV, 'wrong horse')
-    with pytest.raises(TokeoVaultError, match='does not decrypt with the key of profile human'):
+    with pytest.raises(TokeoVaultError, match="does not decrypt with the key of profile 'human'"):
         vault.decrypt(PROFILE, token)
 
 
@@ -120,7 +120,7 @@ def test_decrypt_with_another_salt_fails(passphrase):
     """A payload decrypted with another salt names the profile human."""
     vault = ScryptVault()
     token = vault.encrypt(PROFILE, 's3cret')
-    with pytest.raises(TokeoVaultError, match='does not decrypt with the key of profile human'):
+    with pytest.raises(TokeoVaultError, match="does not decrypt with the key of profile 'human'"):
         vault.decrypt(dict(PROFILE, salt=OTHER_SALT), token)
 
 
@@ -131,7 +131,7 @@ def test_decrypt_a_tampered_token_fails(passphrase):
     # the 30th character of the data lies in the ciphertext and the tag, its
     # low bits are used, so the payload stays base64url in its one form
     tampered_token = token[:41] + ('A' if token[41] != 'A' else 'B') + token[42:]
-    with pytest.raises(TokeoVaultError, match='does not decrypt with the key of profile human'):
+    with pytest.raises(TokeoVaultError, match="does not decrypt with the key of profile 'human'"):
         vault.decrypt(PROFILE, tampered_token)
 
 
@@ -149,7 +149,7 @@ def test_token_is_decrypted_by_enc_with_the_derived_key(passphrase, monkeypatch)
 def test_profile_without_env_fails(method):
     """A profile without an env name raises TokeoVaultError."""
     profile = {k: v for k, v in PROFILE.items() if k != 'env'}
-    with pytest.raises(TokeoVaultError, match='missing an "env" key'):
+    with pytest.raises(TokeoVaultError, match="^vault profile is missing the field 'env'$"):
         getattr(ScryptVault(), method)(profile, PAYLOAD)
 
 
@@ -161,7 +161,7 @@ def test_unset_env_variable_fails(method, value, monkeypatch):
         monkeypatch.delenv(ENV, raising=False)
     else:
         monkeypatch.setenv(ENV, value)
-    with pytest.raises(TokeoVaultError, match=f'^environment variable {ENV} is not set$'):
+    with pytest.raises(TokeoVaultError, match=f"^environment variable '{ENV}' is not set$"):
         getattr(ScryptVault(), method)(PROFILE, PAYLOAD)
 
 
@@ -177,7 +177,7 @@ def test_passphrase_of_spaces_stays_a_passphrase(monkeypatch):
 def test_profile_without_salt_fails(passphrase, method, salt):
     """A profile without a salt raises TokeoVaultError."""
     profile = dict(PROFILE, salt=salt)
-    with pytest.raises(TokeoVaultError, match='missing a "salt"'):
+    with pytest.raises(TokeoVaultError, match="^scrypt vault profile is missing the field 'salt'$"):
         getattr(ScryptVault(), method)(profile, PAYLOAD)
 
 
