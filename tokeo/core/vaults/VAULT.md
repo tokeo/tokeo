@@ -100,6 +100,9 @@ A space at its end can be wanted, and an ```é``` written as one character or as
 must therefore not end with a line break, else every value fails with
 ```vault payload does not decrypt with the key of profile <profile>```.
 
+A variable that is empty, for a key also after the stripping, counts as not
+set: ```environment variable <name> is not set```.
+
 The key comes only from a variable of the process, never from a file. A
 profile in the config names the variable, it never holds the key.
 

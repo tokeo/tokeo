@@ -64,9 +64,9 @@ class ScryptVault(EncVault):
         name = profile.get('env')
         if not name:
             raise TokeoVaultError('vault profile is missing an "env" key')
-        try:
-            passphrase = os.environ[name].encode()
-        except KeyError:
+        # the passphrase as it stands, an empty variable counts as not set
+        passphrase = os.environ.get(name, '').encode()
+        if not passphrase:
             raise TokeoVaultError(f'environment variable {name} is not set')
         salt = profile.get('salt')
         if not salt:

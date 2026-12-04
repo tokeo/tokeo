@@ -154,11 +154,22 @@ def test_profile_without_env_fails(method):
 
 
 @pytest.mark.parametrize('method', ['encrypt', 'decrypt'])
-def test_unset_env_variable_fails(method, monkeypatch):
-    """An env variable that is not set raises TokeoVaultError naming it."""
-    monkeypatch.delenv(ENV, raising=False)
+@pytest.mark.parametrize('value', [None, ''], ids=['unset', 'empty'])
+def test_unset_env_variable_fails(method, value, monkeypatch):
+    """An unset or empty variable counts as not set."""
+    if value is None:
+        monkeypatch.delenv(ENV, raising=False)
+    else:
+        monkeypatch.setenv(ENV, value)
     with pytest.raises(TokeoVaultError, match=f'^environment variable {ENV} is not set$'):
         getattr(ScryptVault(), method)(PROFILE, PAYLOAD)
+
+
+def test_passphrase_of_spaces_stays_a_passphrase(monkeypatch):
+    """A passphrase of three spaces is no empty one, it encrypts and decrypts."""
+    monkeypatch.setenv(ENV, '   ')
+    vault = ScryptVault()
+    assert vault.decrypt(PROFILE, vault.encrypt(PROFILE, 's3cret')) == 's3cret'
 
 
 @pytest.mark.parametrize('method', ['encrypt', 'decrypt'])

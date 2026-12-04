@@ -71,11 +71,12 @@ class EncVault(TokeoVault):
         name = profile.get('env')
         if not name:
             raise TokeoVaultError('vault profile is missing an "env" key')
-        # white space before or after the key is no part of it
-        try:
-            key = _decode_base64url(os.environ[name].strip(' \t\r\n'))
-        except KeyError:
+        # white space before or after the key is no part of it, and an empty
+        # variable counts as not set
+        value = os.environ.get(name, '').strip(' \t\r\n')
+        if not value:
             raise TokeoVaultError(f'environment variable {name} is not set')
+        key = _decode_base64url(value)
         if key is None or len(key) != KEY_BYTES:
             # vault rules exception: the error names no value, no key part leaks
             raise TokeoVaultError(f'environment variable {name} must hold a key of 32 bytes as base64url')

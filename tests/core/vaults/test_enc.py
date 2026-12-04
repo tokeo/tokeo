@@ -176,9 +176,13 @@ def test_profile_without_env_fails(method, profile):
 
 
 @pytest.mark.parametrize('method', ['encrypt', 'decrypt'])
-def test_unset_env_variable_fails(method, monkeypatch):
-    """An env variable that is not set raises TokeoVaultError naming it."""
-    monkeypatch.delenv(ENV, raising=False)
+@pytest.mark.parametrize('value', [None, '', ' \t\r\n'], ids=['unset', 'empty', 'white_space'])
+def test_unset_env_variable_fails(method, value, monkeypatch):
+    """An unset, empty or white space only variable counts as not set."""
+    if value is None:
+        monkeypatch.delenv(ENV, raising=False)
+    else:
+        monkeypatch.setenv(ENV, value)
     with pytest.raises(TokeoVaultError, match=f'^environment variable {ENV} is not set$'):
         getattr(EncVault(), method)(PROFILE, VECTOR_PAYLOAD)
 
@@ -186,8 +190,8 @@ def test_unset_env_variable_fails(method, monkeypatch):
 @pytest.mark.parametrize('method', ['encrypt', 'decrypt'])
 @pytest.mark.parametrize(
     'value',
-    ['', 'short', VECTOR_KEY_ENV + '=', VECTOR_KEY_ENV[:-1], VECTOR_KEY.hex(), 'x' * 43],
-    ids=['empty', 'short', 'padding', 'bytes_31', 'hex', 'unused_bits'],
+    ['short', VECTOR_KEY_ENV + '=', VECTOR_KEY_ENV[:-1], VECTOR_KEY.hex(), 'x' * 43],
+    ids=['short', 'padding', 'bytes_31', 'hex', 'unused_bits'],
 )
 def test_invalid_key_fails(method, value, monkeypatch):
     """A key that is no 32 bytes as base64url without padding raises."""
