@@ -55,7 +55,7 @@ anything beyond that surface.
 """
 
 import math
-import httpx
+import httpx2
 from cement.core.meta import MetaMixin
 from tokeo.core.utils.tls import create_ssl_context as tls_create_ssl_context
 from tokeo.core.pocketbase import AuthKeeper, TokeoPocketBaseClient, TokeoPocketBaseError, TokeoPocketBaseAuthError  # noqa: F401
@@ -142,8 +142,8 @@ class TokeoPocketBase(MetaMixin):
             realtime_auth_check_seconds=60,
             # the longest delay in seconds before a channel connects again
             realtime_max_delay_seconds=30,
-            # max concurrent http connections per process (httpx
-            # max_connections); unset uses the httpx default and excess
+            # max concurrent http connections per process (httpx2
+            # max_connections); unset uses the httpx2 default and excess
             # requests wait for a free connection
             max_connections=None,
             # verify the certificate chain (https only); False disables it
@@ -195,10 +195,10 @@ class TokeoPocketBase(MetaMixin):
 
         : A https url enables tls, verified against the system ca store by
             default; the tls options build a custom ssl context that is
-            passed to the underlying httpx client
+            passed to the underlying httpx2 client
 
         : ```max_connections``` limits concurrent http connections per process
-            via httpx; it is not a request-rate limit and does not span
+            via httpx2; it is not a request-rate limit and does not span
             processes, so apply any rate or cross-process throttling in your
             application (e.g. the diskcache throttle recipe)
 
@@ -214,14 +214,14 @@ class TokeoPocketBase(MetaMixin):
                 self._config('tls_verify_cert'),
                 self._config('tls_ca_path'),
             )
-        # build the httpx client kwargs: a custom tls context (custom ca or
+        # build the httpx2 client kwargs: a custom tls context (custom ca or
         # relaxed verification) and an optional max of concurrent connections
         client_kwargs = {}
         if context is not None:
             client_kwargs['verify'] = context
         max_connections = self._config('max_connections')
         if max_connections:
-            client_kwargs['limits'] = httpx.Limits(max_connections=max_connections)
+            client_kwargs['limits'] = httpx2.Limits(max_connections=max_connections)
         # anonymous until a service identity is configured; keep_auth runs
         # before each request of the client, also of collection() and batches
         self.pb = TokeoPocketBaseClient(url, before_request=self.keep_auth, **client_kwargs)

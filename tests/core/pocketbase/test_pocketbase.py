@@ -4,7 +4,7 @@ values, records with access by attribute, pages of records, the requests
 the client and its record methods send (path, method, query, body), the
 errors they raise, login, refresh, impersonation, batches and health.
 
-Every client of a test talks to an httpx.MockTransport that answers like
+Every client of a test talks to an httpx2.MockTransport that answers like
 PocketBase and records each request.
 """
 
@@ -12,7 +12,7 @@ import json
 import base64
 from datetime import datetime, timezone, timedelta
 
-import httpx
+import httpx2
 import pytest
 from tokeo.core.exc import TokeoError
 from tokeo.core.pocketbase import (
@@ -36,7 +36,7 @@ class _Server:
     def __init__(self):
         # every request in the order it came in
         self.requests = []
-        # (method, path): the answer, a dict as json or an httpx.Response
+        # (method, path): the answer, a dict as json or an httpx2.Response
         self.answers = {}
         # a function of the test that answers instead
         self.respond = None
@@ -46,9 +46,9 @@ class _Server:
         if self.respond:
             return self.respond(request)
         answer = self.answers.get((request.method, request.url.path), {})
-        if isinstance(answer, httpx.Response):
+        if isinstance(answer, httpx2.Response):
             return answer
-        return httpx.Response(200, json=answer)
+        return httpx2.Response(200, json=answer)
 
 
 @pytest.fixture
@@ -60,7 +60,7 @@ def server():
 @pytest.fixture
 def pb(server):
     """A client that talks to the fake server."""
-    with TokeoPocketBaseClient(URL, transport=httpx.MockTransport(server.handle)) as client:
+    with TokeoPocketBaseClient(URL, transport=httpx2.MockTransport(server.handle)) as client:
         yield client
 
 
@@ -205,14 +205,14 @@ def test_send_without_token_sends_no_authorization(pb, server):
 
 def test_send_empty_answer_is_none(pb, server):
     """An answer without body, e.g. 204, gives None."""
-    server.answers[('DELETE', '/api/x')] = httpx.Response(204)
+    server.answers[('DELETE', '/api/x')] = httpx2.Response(204)
     assert pb.send('DELETE', '/api/x') is None
 
 
 def test_send_error_answer_raises_with_status_message_and_data(pb, server):
     """A 400 raises TokeoPocketBaseError with status, url, message and data."""
     answer = {'status': 400, 'message': 'Failed to create record.', 'data': {'title': {'code': 'validation_required'}}}
-    server.answers[('POST', '/api/x')] = httpx.Response(400, json=answer)
+    server.answers[('POST', '/api/x')] = httpx2.Response(400, json=answer)
     with pytest.raises(TokeoPocketBaseError, match='failed with 400: Failed to create record.') as err_info:
         pb.send('POST', '/api/x', json={})
     assert (err_info.value.status, err_info.value.url) == (400, f'{URL}/api/x')
@@ -222,22 +222,22 @@ def test_send_error_answer_raises_with_status_message_and_data(pb, server):
 
 def test_send_error_answer_without_json_names_its_text(pb, server):
     """An error answer that is no json names its text and has no data."""
-    server.answers[('GET', '/api/x')] = httpx.Response(502, text='Bad Gateway')
+    server.answers[('GET', '/api/x')] = httpx2.Response(502, text='Bad Gateway')
     with pytest.raises(TokeoPocketBaseError, match='failed with 502: Bad Gateway') as err_info:
         pb.send('GET', '/api/x')
     assert err_info.value.data == {}
 
 
 def test_send_failed_connection_raises_with_status_0(pb, server):
-    """A connection error raises with status 0 and the httpx error as cause."""
+    """A connection error raises with status 0 and the httpx2 error as cause."""
 
     def refuse(request):
-        raise httpx.ConnectError('connection refused', request=request)
+        raise httpx2.ConnectError('connection refused', request=request)
 
     server.respond = refuse
     with pytest.raises(TokeoPocketBaseError, match='connection refused') as err_info:
         pb.check_health()
-    assert err_info.value.status == 0 and isinstance(err_info.value.__cause__, httpx.ConnectError)
+    assert err_info.value.status == 0 and isinstance(err_info.value.__cause__, httpx2.ConnectError)
 
 
 # before_request
@@ -249,7 +249,7 @@ def test_before_request_runs_before_each_request_but_auth_and_health(server):
     server.answers[('POST', '/api/collections/users/auth-with-password')] = _make_auth('tok')
     server.answers[('POST', '/api/collections/users/auth-refresh')] = _make_auth('tok2')
     server.answers[('POST', '/api/batch')] = []
-    with TokeoPocketBaseClient(URL, before_request=lambda: calls.append(True), transport=httpx.MockTransport(server.handle)) as client:
+    with TokeoPocketBaseClient(URL, before_request=lambda: calls.append(True), transport=httpx2.MockTransport(server.handle)) as client:
         client.auth_with_password('users', 'anna@tokeo.test', 'pass')
         client.auth_refresh()
         client.check_health()
@@ -270,7 +270,7 @@ def test_before_request_may_log_in(server):
         if not client.token:
             client.auth_with_password('users', 'anna@tokeo.test', 'pass')
 
-    with TokeoPocketBaseClient(URL, before_request=log_in, transport=httpx.MockTransport(server.handle)) as client:
+    with TokeoPocketBaseClient(URL, before_request=log_in, transport=httpx2.MockTransport(server.handle)) as client:
         client.collection('posts').get_one('r1')
     assert len(calls) == 1
     assert server.requests[-1].headers['Authorization'] == 'tok'
@@ -328,7 +328,7 @@ def test_get_full_list_pages_until_a_page_is_not_full(pb, server):
     pages = {'1': [{'id': 'a'}, {'id': 'b'}], '2': [{'id': 'c'}]}
 
     def respond(request):
-        return httpx.Response(200, json={'items': pages[request.url.params['page']]})
+        return httpx2.Response(200, json={'items': pages[request.url.params['page']]})
 
     server.respond = respond
     records = pb.collection('posts').get_full_list(per_page=2, filter='views > 0')
@@ -392,7 +392,7 @@ def test_update_patches_the_fields(pb, server):
 
 def test_delete_removes_the_record_and_gives_true(pb, server):
     """delete sends DELETE .../records/r1 and gives True."""
-    server.answers[('DELETE', '/api/collections/posts/records/r1')] = httpx.Response(204)
+    server.answers[('DELETE', '/api/collections/posts/records/r1')] = httpx2.Response(204)
     assert pb.collection('posts').delete('r1') is True
     assert server.requests[0].method == 'DELETE'
 
@@ -413,7 +413,7 @@ def test_auth_with_password_keeps_the_token_and_record(pb, server):
 @pytest.mark.parametrize('status', [400, 401, 403])
 def test_auth_with_password_refused_raises_auth_error(pb, server, status):
     """A refused login raises TokeoPocketBaseAuthError, no token is kept."""
-    server.answers[('POST', '/api/collections/users/auth-with-password')] = httpx.Response(
+    server.answers[('POST', '/api/collections/users/auth-with-password')] = httpx2.Response(
         status, json={'message': 'Failed to authenticate.'}
     )
     with pytest.raises(TokeoPocketBaseAuthError, match='Failed to authenticate.') as err_info:
@@ -440,7 +440,7 @@ def test_auth_refresh_without_login_raises_auth_error(pb, server):
 def test_auth_refresh_refused_raises_auth_error(pb, server):
     """A refused refresh raises TokeoPocketBaseAuthError with status 401."""
     server.answers[('POST', '/api/collections/users/auth-with-password')] = _make_auth('tok1')
-    server.answers[('POST', '/api/collections/users/auth-refresh')] = httpx.Response(401, json={'message': 'expired'})
+    server.answers[('POST', '/api/collections/users/auth-refresh')] = httpx2.Response(401, json={'message': 'expired'})
     pb.auth_with_password('users', 'anna@tokeo.test', 'pass')
     with pytest.raises(TokeoPocketBaseAuthError) as err_info:
         pb.auth_refresh()
@@ -462,7 +462,7 @@ def test_impersonate_gives_a_client_of_its_own_with_the_token(pb, server):
 
 def test_impersonate_refused_raises_auth_error(pb, server):
     """impersonate without a superuser login raises with status 403."""
-    server.answers[('POST', '/api/collections/users/impersonate/u1')] = httpx.Response(403, json={'message': 'not allowed'})
+    server.answers[('POST', '/api/collections/users/impersonate/u1')] = httpx2.Response(403, json={'message': 'not allowed'})
     with pytest.raises(TokeoPocketBaseAuthError) as err_info:
         pb.impersonate('users', 'u1')
     assert err_info.value.status == 403
@@ -487,7 +487,7 @@ def test_logins_count_each_login_but_no_refresh(pb, server):
     pb.auth_with_password('users', 'anna@tokeo.test', 'pass')
     pb.auth_refresh()
     assert pb.login_cnt == 1
-    with TokeoPocketBaseClient(URL, transport=httpx.MockTransport(server.handle)) as other:
+    with TokeoPocketBaseClient(URL, transport=httpx2.MockTransport(server.handle)) as other:
         assert pb.impersonate('users', 'u2', client=other) is other
         assert (other.login_cnt, other.token, pb.login_cnt) == (1, 'imp', 1)
 
@@ -511,7 +511,7 @@ def test_auth_refresh_of_a_token_without_collection_raises(pb, server, token):
 
 def test_close_forgets_the_login_and_closes_the_client(server):
     """Leaving the with block clears the login and closes the http client."""
-    with TokeoPocketBaseClient(URL, token='tok', transport=httpx.MockTransport(server.handle)) as client:
+    with TokeoPocketBaseClient(URL, token='tok', transport=httpx2.MockTransport(server.handle)) as client:
         pass
     assert (client.token, client.auth_record, client.auth_collection) == (None, None, None)
     assert client.http_client.is_closed
@@ -556,7 +556,7 @@ def test_auth_keeper_asks_the_server_once_check_seconds_passed(keeper, pb, serve
 
 def test_auth_keeper_logs_in_anew_when_the_server_refuses_the_login(keeper, pb, server):
     """A refresh refused with 401, e.g. after a new password, logs in anew."""
-    server.answers[('POST', '/api/collections/users/auth-refresh')] = httpx.Response(401, json={'message': 'refused'})
+    server.answers[('POST', '/api/collections/users/auth-refresh')] = httpx2.Response(401, json={'message': 'refused'})
     pb.token, pb.auth_collection = _make_jwt(3600), 'users'
     pb.collection('posts').get_list()
     assert len(keeper.login_calls) == 1 and server.requests[0].url.path.endswith('/auth-refresh')
@@ -634,7 +634,7 @@ def test_batch_sends_all_changes_in_one_request(pb, server):
 def test_batch_failed_raises_with_the_failed_request(pb, server):
     """A failed batch raises with the failed request in data."""
     failed = {'requests': {'1': {'code': 'batch_request_failed', 'response': {'status': 404}}}}
-    server.answers[('POST', '/api/batch')] = httpx.Response(400, json={'message': 'Batch transaction failed.', 'data': failed})
+    server.answers[('POST', '/api/batch')] = httpx2.Response(400, json={'message': 'Batch transaction failed.', 'data': failed})
     with pytest.raises(TokeoPocketBaseError, match='Batch transaction failed.') as err_info:
         pb.create_batch().create('posts', {}).delete('posts', 'x').send()
     assert err_info.value.data['requests']['1']['response']['status'] == 404

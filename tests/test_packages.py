@@ -24,7 +24,7 @@ from tests.utils import ROOT_DIR
 ALLOWED = {
     'tokeo-base': ('tokeo.core.exc', 'tokeo.core.utils', 'cryptography', 'setproctitle'),
     'tokeo-smtpd': ('tokeo.core.exc', 'tokeo.core.utils', 'tokeo.core.smtpd'),
-    'tokeo-pocketbase': ('tokeo.core.exc', 'tokeo.core.utils', 'tokeo.core.pocketbase', 'httpx'),
+    'tokeo-pocketbase': ('tokeo.core.exc', 'tokeo.core.utils', 'tokeo.core.pocketbase', 'httpx2'),
     'tokeo-diskcache': ('tokeo.core.diskcache',),
 }
 

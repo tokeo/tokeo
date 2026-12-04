@@ -6,7 +6,7 @@ they pass on, the lazy service login with its token refresh and re-login,
 and close.
 
 Every pocketbase client a test builds talks to a fake server, an
-httpx.MockTransport that answers like PocketBase and records each request.
+httpx2.MockTransport that answers like PocketBase and records each request.
 """
 
 import json
@@ -20,7 +20,7 @@ import types
 from concurrent.futures import ThreadPoolExecutor
 
 import certifi
-import httpx
+import httpx2
 import pytest
 from cement.utils.misc import init_defaults
 from tokeo.core.exc import TokeoError
@@ -74,7 +74,7 @@ def _make_jwt(exp, serial):
 
 def _make_error(status, message):
     # an error answer in the format of PocketBase
-    return httpx.Response(status, json=dict(status=status, message=message, data={}))
+    return httpx2.Response(status, json=dict(status=status, message=message, data={}))
 
 
 class _FakePocketBase:
@@ -83,7 +83,7 @@ class _FakePocketBase:
     def __init__(self):
         # every request in the order it came in
         self.requests = []
-        # the httpx kwargs tokeo handed to the pocketbase client
+        # the httpx2 kwargs tokeo handed to the pocketbase client
         self.client_kwargs = None
         # (collection, id): fields of the stored records
         self.records = {}
@@ -132,7 +132,7 @@ class _FakePocketBase:
         token = _make_jwt(exp, serial)
         self.tokens[token] = collection
         record = dict(id=f'id_{identity}', collectionName=collection, email=identity)
-        return httpx.Response(200, json=dict(token=token, record=record))
+        return httpx2.Response(200, json=dict(token=token, record=record))
 
     def _login(self, collection, body):
         time.sleep(self.login_delay)
@@ -152,7 +152,7 @@ class _FakePocketBase:
             items = [dict(id=key[1], **fields) for key, fields in self.records.items() if key[0] == collection]
             page, per_page = int(request.url.params['page']), int(request.url.params['perPage'])
             start, end = (page - 1) * per_page, page * per_page
-            return httpx.Response(
+            return httpx2.Response(
                 200,
                 json=dict(
                     page=page,
@@ -165,16 +165,16 @@ class _FakePocketBase:
         if method == 'POST':
             id_ = f'new{len(self.records) + 1}'
             self.records[(collection, id_)] = json.loads(request.content)
-            return httpx.Response(200, json=dict(id=id_, collectionName=collection, **self.records[(collection, id_)]))
+            return httpx2.Response(200, json=dict(id=id_, collectionName=collection, **self.records[(collection, id_)]))
         if (collection, id_) not in self.records:
             return _make_error(404, "The requested resource wasn't found.")
         if method == 'GET':
-            return httpx.Response(200, json=dict(id=id_, collectionName=collection, **self.records[(collection, id_)]))
+            return httpx2.Response(200, json=dict(id=id_, collectionName=collection, **self.records[(collection, id_)]))
         if method == 'PATCH':
             self.records[(collection, id_)].update(json.loads(request.content))
-            return httpx.Response(200, json=dict(id=id_, collectionName=collection, **self.records[(collection, id_)]))
+            return httpx2.Response(200, json=dict(id=id_, collectionName=collection, **self.records[(collection, id_)]))
         del self.records[(collection, id_)]
-        return httpx.Response(204)
+        return httpx2.Response(204)
 
 
 @pytest.fixture
@@ -186,9 +186,9 @@ def server(monkeypatch):
     fake.accounts[('users', SERVICE['auth_identity'])] = SERVICE['auth_password']
 
     def connect_to_fake(url, **kw):
-        # keep the httpx kwargs of tokeo and route the client to the fake
+        # keep the httpx2 kwargs of tokeo and route the client to the fake
         fake.client_kwargs = {key: value for key, value in kw.items() if key != 'before_request'}
-        return TokeoPocketBaseClient(url, transport=httpx.MockTransport(lambda request: fake.handle(request)), **kw)
+        return TokeoPocketBaseClient(url, transport=httpx2.MockTransport(lambda request: fake.handle(request)), **kw)
 
     monkeypatch.setattr(pocketbase_ext, 'TokeoPocketBaseClient', connect_to_fake)
     return fake
@@ -299,7 +299,7 @@ def test_setup_without_max_connections_sets_no_limits(server):
 
 
 def test_setup_max_connections_limit_the_connections(server):
-    """max_connections 5 hands httpx limits with max_connections 5."""
+    """max_connections 5 hands httpx2 limits with max_connections 5."""
     with PocketbaseTest(dict(max_connections=5)):
         assert server.client_kwargs['limits'].max_connections == 5
 
@@ -310,7 +310,7 @@ def test_setup_http_url_ignores_the_tls_options(server):
         assert 'verify' not in server.client_kwargs
 
 
-def test_setup_https_url_with_secure_defaults_keeps_the_httpx_default(server):
+def test_setup_https_url_with_secure_defaults_keeps_the_httpx2_default(server):
     """A https url with the default tls options hands no context of its own."""
     with PocketbaseTest(dict(url='https://pocketbase.test')):
         assert 'verify' not in server.client_kwargs
@@ -326,7 +326,7 @@ def test_setup_https_url_with_secure_defaults_keeps_the_httpx_default(server):
     ids=['no_cert_check', 'no_hostname_check', 'own_ca'],
 )
 def test_setup_https_url_hands_the_tls_options_as_context(server, tls_options, verify_mode, check_hostname):
-    """A https url turns the tls options into the ssl context of httpx."""
+    """A https url turns the tls options into the ssl context of httpx2."""
     with PocketbaseTest(dict(url='https://pocketbase.test', **tls_options)):
         context = server.client_kwargs['verify']
         assert isinstance(context, ssl.SSLContext)
@@ -552,16 +552,16 @@ def test_delete_missing_record_raises_an_error(server):
 
 
 def test_delete_unreachable_server_raises_an_error(server, monkeypatch):
-    """A connection error raises TokeoPocketBaseError with the httpx error."""
+    """A connection error raises TokeoPocketBaseError with the httpx2 error."""
 
     def refuse(request):
-        raise httpx.ConnectError('connection refused', request=request)
+        raise httpx2.ConnectError('connection refused', request=request)
 
     monkeypatch.setattr(server, 'handle', refuse)
     with PocketbaseTest() as app:
         with pytest.raises(TokeoPocketBaseError) as err_info:
             app.db.delete('posts', 'abc')
-    assert err_info.value.status == 0 and isinstance(err_info.value.__cause__, httpx.ConnectError)
+    assert err_info.value.status == 0 and isinstance(err_info.value.__cause__, httpx2.ConnectError)
 
 
 # keep_auth
@@ -751,7 +751,7 @@ def test_keep_auth_concurrent_calls_log_in_once(server):
 def clock(monkeypatch):
     """The clock of the AuthKeeper, auth_check_seconds later at each look."""
     looks = itertools.count(0, TokeoPocketBase.Meta.config_defaults['auth_check_seconds'])
-    # only the client module looks at it, httpx keeps the real time
+    # only the client module looks at it, httpx2 keeps the real time
     monkeypatch.setattr(pocketbase_client, 'time', types.SimpleNamespace(monotonic=lambda: next(looks)))
 
 

@@ -2,7 +2,7 @@
 
 ```tokeo.core.pocketbase``` is a driver for the REST API of
 [PocketBase](https://pocketbase.io) 0.40 and later, built on
-[httpx](https://www.python-httpx.org): records, filters with safely quoted
+[httpx2](https://pydantic.dev/docs/httpx2/): records, filters with safely quoted
 values, logins, impersonation, batches, health and the realtime events of
 changed records. Everything here is checked against PocketBase 0.40.6, its
 binary and its source.

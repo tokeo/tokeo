@@ -11,7 +11,7 @@ from tests.utils.nicegui import NiceguiSimulation
 
 import os
 import asyncio
-import httpx
+import httpx2
 from nicegui import core, ui
 from nicegui.testing import User
 from nicegui.testing.general import nicegui_reset_globals
@@ -61,7 +61,7 @@ class NiceguiSimulation:
     def __init__(self, app):
         #: The test app
         self.app = app
-        #: (httpx.AsyncClient) The client of the running app, set while running
+        #: (httpx2.AsyncClient) The client of the running app, set while running
         self.client = None
 
     def user(self):
@@ -87,7 +87,7 @@ class NiceguiSimulation:
         async def go():
             self.app.nicegui.startup()
             async with core.app.router.lifespan_context(core.app):
-                async with httpx.AsyncClient(transport=httpx.ASGITransport(core.app), base_url='http://test') as client:
+                async with httpx2.AsyncClient(transport=httpx2.ASGITransport(core.app), base_url='http://test') as client:
                     self.client = client
                     try:
                         await visit(self)

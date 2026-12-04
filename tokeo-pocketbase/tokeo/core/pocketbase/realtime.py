@@ -67,7 +67,7 @@ import logging
 import inspect
 import threading
 from urllib.parse import quote
-import httpx
+import httpx2
 from .exc import TokeoPocketBaseError
 from .record import TokeoPocketBaseRecord
 
@@ -397,8 +397,8 @@ class Realtime:
             self._stop = threading.Event()
             self._response = None
             self._pending_events = queue.Queue(maxsize=self.max_pending)
-            timeout = httpx.Timeout(10.0, read=self.read_timeout)
-            self._http = httpx.Client(base_url=self.client.url, **{**self.client._httpx_kwargs, 'timeout': timeout})
+            timeout = httpx2.Timeout(10.0, read=self.read_timeout)
+            self._http = httpx2.Client(base_url=self.client.url, **{**self.client._httpx2_kwargs, 'timeout': timeout})
             run = (self._stop, self._http, self._pending_events)
             self._thread = threading.Thread(target=self._run, args=run, name='tokeo-pocketbase-realtime', daemon=True)
             self._dispatcher = threading.Thread(
@@ -709,8 +709,8 @@ class AsyncRealtime:
             raise TokeoPocketBaseError('pocketbase realtime: the channel runs already')
         self._stopping = False
         self._task = asyncio.current_task()
-        timeout = httpx.Timeout(10.0, read=self.read_timeout)
-        self._http = httpx.AsyncClient(base_url=self.client.url, **{**self.client._httpx_kwargs, 'timeout': timeout})
+        timeout = httpx2.Timeout(10.0, read=self.read_timeout)
+        self._http = httpx2.AsyncClient(base_url=self.client.url, **{**self.client._httpx2_kwargs, 'timeout': timeout})
         pending_events = asyncio.Queue(maxsize=self.max_pending)
         dispatcher = asyncio.create_task(self._dispatch(pending_events))
         listen = None
@@ -779,7 +779,7 @@ class AsyncRealtime:
         async def send():
             try:
                 await self._send_subscriptions()
-            except (httpx.HTTPError, TokeoPocketBaseError) as err:
+            except (httpx2.HTTPError, TokeoPocketBaseError) as err:
                 LOG.warning('pocketbase realtime: subscriptions not sent, %s', err)
 
         task = asyncio.get_running_loop().create_task(send())

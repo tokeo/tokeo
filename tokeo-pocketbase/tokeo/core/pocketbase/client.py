@@ -8,7 +8,7 @@ import json
 import time
 import base64
 import threading
-import httpx
+import httpx2
 from tokeo.core.utils.jwt import is_token_valid
 from .exc import TokeoPocketBaseError, TokeoPocketBaseAuthError
 from .record import TokeoPocketBaseRecord
@@ -30,7 +30,7 @@ class TokeoPocketBaseClient:
     - **token** (str): A token to start with, e.g. of another login
     - **before_request** (callable): Called without arguments before each
         request but login, refresh and health, e.g. to log in on first use
-    - **httpx_kwargs**: Further options of the httpx client, e.g.
+    - **httpx2_kwargs**: Further options of the httpx2 client, e.g.
         ```timeout```, ```verify```, ```limits``` or ```transport```
 
     ### Notes
@@ -44,7 +44,7 @@ class TokeoPocketBaseClient:
 
     """
 
-    def __init__(self, url, token=None, before_request=None, **httpx_kwargs):
+    def __init__(self, url, token=None, before_request=None, **httpx2_kwargs):
         #: The url of the server
         self.url = url.rstrip('/')
         #: The token of the current login, None while anonymous
@@ -59,9 +59,9 @@ class TokeoPocketBaseClient:
         #: realtime channel sends its subscriptions again after a new login
         self.login_cnt = 0
         # kept to build the client of an impersonation the same way
-        self._httpx_kwargs = httpx_kwargs
-        #: The httpx client of the requests
-        self.http_client = httpx.Client(base_url=self.url, **httpx_kwargs)
+        self._httpx2_kwargs = httpx2_kwargs
+        #: The httpx2 client of the requests
+        self.http_client = httpx2.Client(base_url=self.url, **httpx2_kwargs)
         self._collections = {}
 
     def __enter__(self):
@@ -88,7 +88,7 @@ class TokeoPocketBaseClient:
         - **params** (dict): The query parameters
         - **json** (any): The body as json
         - **data** (dict): The form fields of a multipart body
-        - **files** (list): The files of a multipart body, as httpx takes them
+        - **files** (list): The files of a multipart body, as httpx2 takes them
         - **headers** (dict): Further headers; an ```Authorization``` of None
             sends the request without the token
 
@@ -116,7 +116,7 @@ class TokeoPocketBaseClient:
         url = f'{self.url}{path}'
         try:
             response = self.http_client.request(method, path, params=params, json=json, data=data, files=files, headers=headers)
-        except httpx.HTTPError as err:
+        except httpx2.HTTPError as err:
             raise TokeoPocketBaseError(f'{method} {url} failed: {err}', status=0, url=url) from err
         if response.status_code >= 400:
             try:
@@ -334,7 +334,7 @@ class TokeoPocketBaseClient:
             if err.status in (401, 403, 404):
                 raise TokeoPocketBaseAuthError(str(err), status=err.status, url=err.url, data=err.data) from err
             raise
-        client = client or TokeoPocketBaseClient(self.url, **self._httpx_kwargs)
+        client = client or TokeoPocketBaseClient(self.url, **self._httpx2_kwargs)
         client.login_cnt += 1
         client._set_auth(collection, result)
         return client

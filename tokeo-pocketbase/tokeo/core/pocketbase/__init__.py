@@ -1,5 +1,5 @@
 """
-A driver for the REST API of PocketBase 0.40 and later, built on httpx. It
+A driver for the REST API of PocketBase 0.40 and later, built on httpx2. It
 reads and writes records, builds filters with safely quoted values, logs in
 with a password, refreshes and impersonates, sends batches and checks the
 health of the server. ```tokeo.core.pocketbase.realtime``` follows the

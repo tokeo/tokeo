@@ -7,7 +7,7 @@ failing callbacks, reconnects with a growing delay, silent connections, a
 stop that leaves no thread, connection or task behind, callbacks that fall
 behind and the login confirmed before and while the channel runs.
 
-A channel talks to an httpx.MockTransport that answers like the realtime
+A channel talks to an httpx2.MockTransport that answers like the realtime
 api of PocketBase: each GET takes the next scripted connection, the last
 one stays open until the test ends, each POST of the subscriptions is
 recorded, each refresh of the login answers with the same token unless
@@ -22,7 +22,7 @@ import logging
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import httpx
+import httpx2
 import pytest
 from tokeo.core.pocketbase import TokeoPocketBaseClient, TokeoPocketBaseAuthError, TokeoPocketBaseError
 from tokeo.core.pocketbase.realtime import STATUSES, AsyncRealtime, Realtime, RealtimeEvent, _SseParser, confirm_login, format_topic_key
@@ -54,18 +54,18 @@ class _Server:
         if request.url.path.endswith('/auth-refresh'):
             status = self.refresh_status.pop(0) if self.refresh_status else 200
             if status >= 400:
-                return httpx.Response(status, json={'message': 'refused'})
-            return httpx.Response(200, json={'token': request.headers['Authorization'], 'record': {'id': 'u1'}})
+                return httpx2.Response(status, json={'message': 'refused'})
+            return httpx2.Response(200, json={'token': request.headers['Authorization'], 'record': {'id': 'u1'}})
         if request.method == 'POST':
             status = self.post_status.pop(0) if self.post_status else 204
-            return httpx.Response(status, json={'message': 'refused'} if status >= 400 else None)
+            return httpx2.Response(status, json={'message': 'refused'} if status >= 400 else None)
         if not self.connections:
-            return httpx.Response(503)
+            return httpx2.Response(503)
         connection = self.connections.pop(0)
         if isinstance(connection, int):
-            return httpx.Response(connection)
+            return httpx2.Response(connection)
         stream = self._stream_events_async if self.asynchronous else self._stream_events
-        return httpx.Response(200, headers={'content-type': 'text/event-stream'}, content=stream(connection, not self.connections))
+        return httpx2.Response(200, headers={'content-type': 'text/event-stream'}, content=stream(connection, not self.connections))
 
     def _stream_events(self, events, last):
         # an event in the script holds the stream until it is set
@@ -167,7 +167,7 @@ def server():
 
 def _make_client(server):
     # a client logged in to users with the token tok, talking to the fake server
-    client = TokeoPocketBaseClient(URL, token='tok', transport=httpx.MockTransport(server.handle))
+    client = TokeoPocketBaseClient(URL, token='tok', transport=httpx2.MockTransport(server.handle))
     client.auth_collection = 'users'
     return client
 
@@ -856,7 +856,7 @@ def test_confirm_login_takes_the_hook_else_a_refresh_else_nothing(pb, server):
     confirm_login(pb)
     pb.before_request = None
     confirm_login(pb)
-    with TokeoPocketBaseClient(URL, transport=httpx.MockTransport(server.handle)) as guest:
+    with TokeoPocketBaseClient(URL, transport=httpx2.MockTransport(server.handle)) as guest:
         confirm_login(guest)
     assert (calls, server.refreshes()) == (['hook'], 1)
 
