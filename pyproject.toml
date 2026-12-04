@@ -61,7 +61,7 @@ dev = [
     "invoke>=2.2.1",
     "paramiko>=5.1.0",
     "cryptography>=51.0.0",
-    "watchdog",
+    "watchdog>=7.0.0",
 ]
 
 [project.scripts]
