@@ -96,10 +96,11 @@ def test_encrypt_gives_the_vault_format(key):
     assert AESGCM(_decode(key)).decrypt(data[:12], data[12:], b'v1.a256gcm') == b's3cret'
 
 
-def test_encrypt_twice_gives_different_payloads(key):
+def test_encrypt_twice_gives_different_nonces(key):
     """The same value encrypted twice gives two payloads with different nonces."""
     vault = EncVault()
-    assert vault.encrypt(PROFILE, 's3cret') != vault.encrypt(PROFILE, 's3cret')
+    first, second = (_decode(vault.encrypt(PROFILE, 's3cret').removeprefix('v1.a256gcm.')) for _ in range(2))
+    assert first[:12] != second[:12]
 
 
 def test_decrypt_a_payload_made_by_aesgcm(key):
