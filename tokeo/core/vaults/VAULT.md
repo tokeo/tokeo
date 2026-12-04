@@ -102,6 +102,8 @@ must therefore not end with a line break, else every value fails with
 
 A variable that is empty, for a key also after the stripping, counts as not
 set: ```environment variable <name> is not set```.
+A key that is no 32 bytes as base64url without padding gives
+```environment variable <name> must hold a key of 32 bytes as base64url```.
 
 The key comes only from a variable of the process, never from a file. A
 profile in the config names the variable, it never holds the key.
