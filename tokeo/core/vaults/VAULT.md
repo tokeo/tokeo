@@ -66,7 +66,7 @@ stripped; they are no characters of base64url, so no part of the data is lost:
 4. nonce: the first 12 bytes, tag: the last 16, ciphertext: the bytes between
 5. AES-256-GCM open with the key and aad ```v1.a256gcm```; a wrong key and a
    changed payload give the same error
-   ```vault payload does not decrypt with the key of profile <profile>```
+   ```vault payload does not decrypt with the key of profile '<profile>'```
 6. the bytes are valid UTF-8, else ```vault payload is no UTF-8 text```
 
 Every error gives exit code 2. No implementation shows the key, the passphrase
@@ -92,18 +92,24 @@ scrypt as in RFC 7914 with the fields of the profile:
 | ```block_size``` | r | 8 |
 | ```parallelization``` | p | 1 |
 
+A profile without the field ```env``` gives
+```vault profile is missing the field 'env'```. A ```scrypt``` profile without
+a salt gives ```scrypt vault profile is missing the field 'salt'```, one whose
+salt is no base64 of at least 16 bytes or whose cost N is no power of two gives
+```scrypt vault profile has an invalid salt or cost```.
+
 The key of an ```enc``` profile is stripped of spaces, tabs, CR and LF before
 and after, like the payload. The passphrase of a ```scrypt``` profile is taken
 exactly as it stands in the variable, as UTF-8: no stripping, no normalization.
 A space at its end can be wanted, and an ```é``` written as one character or as
 ```e``` plus an accent gives two different keys. A passphrase read from a file
 must therefore not end with a line break, else every value fails with
-```vault payload does not decrypt with the key of profile <profile>```.
+```vault payload does not decrypt with the key of profile '<profile>'```.
 
 A variable that is empty, for a key also after the stripping, counts as not
-set: ```environment variable <name> is not set```.
+set: ```environment variable '<name>' is not set```.
 A key that is no 32 bytes as base64url without padding gives
-```environment variable <name> must hold a key of 32 bytes as base64url```.
+```environment variable '<name>' must hold a key of 32 bytes as base64url```.
 
 The key comes only from a variable of the process, never from a file. A
 profile in the config names the variable, it never holds the key.
